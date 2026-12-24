@@ -2,61 +2,31 @@
 
 # Xxt Study
 
-A small helper for Chaoxing (学习通) study pages: **auto page turning**, **question recognition and answering**, **local question-bank lookup**, and **AI solving**.
-
-You only need a browser extension and one downloaded file. **No `npm`, no build, no coding.**
-
----
-
-## Install (about 2 minutes)
+## Install & Use
 
 **Step 1 — Install Tampermonkey**
 
-Install [Tampermonkey](https://www.tampermonkey.net/) in Chrome / Edge / Firefox, then enable it in your browser's extension manager.
+Install [Tampermonkey](https://www.tampermonkey.net/) (or another userscript manager) in your browser, then enable it in your browser's extension manager.
 
 **Step 2 — Install the script**
 
-Click the install link, then press **Install** on the page Tampermonkey opens:
+Click the link below, then press **Install** on the page Tampermonkey opens:
 
 > 👉 **[Install study-helper.user.js](https://github.com/jialuo999/xxt_study/releases/latest/download/study-helper.user.js)**
 
-If the link above does not open the install page:
+If the link above does not open the install page, install manually:
 
 1. Go to [Releases](https://github.com/jialuo999/xxt_study/releases/latest) and download `study-helper.user.js`.
 2. Open the Tampermonkey dashboard → **Utilities** → **Import from file** → pick the downloaded `.user.js`.
 3. Confirm the install.
-
-**Step 3 — Use it**
-
-Open a Chaoxing (学习通) page. A floating ball appears in the bottom-right corner. Click it, or press `Alt+Shift+S`, to open the panel.
-
-> The script checks for updates through Tampermonkey. To update manually, open the Tampermonkey dashboard → **Check for updates**, or click the install link again.
-
----
-
-## First-time checklist
-
-| What you want | Where to go |
-| --- | --- |
-| See what the script found on the page | Panel → **Home** |
-| Scan questions and view answers | Panel → **Answer** (答题) |
-| Turn on auto page turning / auto answer | Panel → **Answer** → the settings at the bottom of the page |
-| Import your own question bank | Panel → **Question bank** → import a `.csv` file |
-| Use AI to solve questions | Panel → **Answer** → **AI interface** at the bottom, fill in your own API key |
-| Change language or theme | Panel → **Settings** |
-
-Hover the small **ⓘ** icons for hints; the interface no longer shows long inline notes.
-
----
 
 ## Features
 
 - Automatic page turning, chapter-tree navigation, sequential playback of multiple task points
 - Reading / PDF / document / PPT task points
 - Font-based anti-scraping decoding
-- Local question-bank matching (matched by **question text**, so shuffled options still match)
+- Local question-bank matching
 - AI solving (you connect your own API)
-- UI language: Chinese / English, follows the browser language by default
 
 ---
 
@@ -88,10 +58,6 @@ Answer formats:
 - Fill-in-the-blank: separate blanks with `|`, `；`, `;`, or a newline
 - Short answer: just the text
 
-Using `.xlsx`? Save the sheet as CSV (UTF-8) first.
-
-> Matching is based on the **question text**, not the options. Reordered or reworded options do not break a match.
-
 ---
 
 ## FAQ
@@ -99,8 +65,8 @@ Using `.xlsx`? Save the sheet as CSV (UTF-8) first.
 **The floating ball does not appear.**
 Check that Tampermonkey is enabled, the script is enabled in its dashboard, and the page domain is an official Chaoxing / 学习通 domain. Refresh the page.
 
-**Answers are not filled in.**
-Some pages are read-only previews or face-proctored exam containers; the script deliberately skips those to avoid jumping into paper preview. Use the normal answer page. Check the panel → **Logs** for the reason.
+**Answers are not filled in, or it jumps straight to paper preview.**
+Read-only preview pages and face-proctored exam containers are deliberately skipped to avoid jumping into paper preview. Go back to the normal answer page. The reason is shown in the panel → **Logs**.
 
 **I clicked "next question" and the panel jumped back to Home.**
 The script now remembers the last tab and scroll position; if it still happens, refresh once and check the **Logs** tab.
