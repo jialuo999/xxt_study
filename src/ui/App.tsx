@@ -353,6 +353,8 @@ export function App({ controller }: { controller: UiController }) {
           <div class="sh-hint">{t("notice.hint")}</div>
         </div>
       </Modal>
+
+      <div class="sh-tip-layer" />
     </div>
   );
 }

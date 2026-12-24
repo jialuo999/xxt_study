@@ -4,7 +4,8 @@ import type {
   InputHTMLAttributes,
   SelectHTMLAttributes,
 } from "preact";
-import { useId } from "preact/hooks";
+import { createPortal } from "preact";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { getLocale, t } from "@/core/i18n";
 
 export type IconName =
@@ -286,13 +287,103 @@ export function Badge({ tone = "muted", children }: { tone?: Tone; children: Com
  * 悬浮提示：把说明性小字收进「i」图标，鼠标悬停或键盘聚焦时才展示气泡。
  * 避免在面板里长期占一行的灰色注释。
  */
+interface TipPosition {
+  top: number;
+  left: number;
+  width: number;
+  placement: "top" | "bottom";
+}
+
+function getTipLayer(anchor: HTMLElement | null): HTMLElement | null {
+  if (!anchor) return null;
+  const root = anchor.getRootNode() as Document | ShadowRoot;
+  const container = "host" in root ? root : document;
+  let layer = container.querySelector<HTMLElement>(".sh-tip-layer");
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.className = "sh-tip-layer";
+    container.appendChild(layer);
+  }
+  return layer;
+}
+
+function measureTip(anchor: HTMLElement): TipPosition {
+  const rect = anchor.getBoundingClientRect();
+  const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+  const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+  const width = Math.max(160, Math.min(230, viewportWidth - 16));
+  const left = Math.min(
+    Math.max(rect.left + rect.width / 2 - width / 2, 8),
+    Math.max(8, viewportWidth - width - 8),
+  );
+  const placement: "top" | "bottom" = rect.top >= 110 && rect.top <= viewportHeight - 40 ? "top" : "bottom";
+  return {
+    top: placement === "top" ? Math.max(8, rect.top - 8) : Math.min(viewportHeight - 8, rect.bottom + 8),
+    left,
+    width,
+    placement,
+  };
+}
+
+/** 悬浮提示：气泡挂到 ShadowRoot 顶层浮层，避免被卡片/滚动容器裁剪或遮挡 */
 export function InfoTip({ text }: { text?: string }) {
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const [position, setPosition] = useState<TipPosition | null>(null);
+
+  useEffect(() => {
+    if (!position) return;
+    const hide = () => setPosition(null);
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
+    return () => {
+      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("resize", hide);
+    };
+  }, [position]);
+
   if (!text) return null;
+
+  const show = () => {
+    if (anchorRef.current) setPosition(measureTip(anchorRef.current));
+  };
+  const hide = () => setPosition(null);
+
+  const layer = position ? getTipLayer(anchorRef.current) : null;
+
   return (
-    <span class="sh-tip" tabIndex={0} aria-label={text} title={text}>
-      <span class="sh-tip__icon" aria-hidden="true">i</span>
-      <span class="sh-tip__bubble" role="tooltip">{text}</span>
-    </span>
+    <>
+      <span
+        ref={anchorRef}
+        class="sh-tip"
+        tabIndex={0}
+        aria-label={text}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+      >
+        <span class="sh-tip__icon" aria-hidden="true">i</span>
+      </span>
+      {layer && position
+        ? createPortal(
+            <span
+              class="sh-tip__bubble"
+              data-open="true"
+              data-placement={position.placement}
+              role="tooltip"
+              style={{
+                top: `${position.top}px`,
+                left: `${position.left}px`,
+                maxWidth: `${position.width}px`,
+                transform: position.placement === "top" ? "translateY(-100%)" : "none",
+              }}
+            >
+              {text}
+            </span>,
+            layer,
+          )
+        : null}
+    </>
   );
 }
 

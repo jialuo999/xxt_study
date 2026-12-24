@@ -730,13 +730,18 @@
   color: var(--sh-accent);
 }
 
+/* 独立顶层浮层：脱离面板的 overflow 与 will-change 影响，提示永远压在最上面 */
+.sh-tip-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .sh-tip__bubble {
-  position: absolute;
-  bottom: calc(100% + 7px);
-  left: 50%;
-  transform: translateX(-50%) translateY(4px);
+  position: fixed;
   width: max-content;
-  max-width: 230px;
+  max-width: min(230px, calc(100vw - 16px));
   padding: 7px 9px;
   border-radius: 9px;
   border: 1px solid var(--sh-border-strong);
@@ -748,18 +753,8 @@
   line-height: 1.45;
   text-align: left;
   white-space: normal;
-  opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
-  z-index: 30;
-}
-
-.sh-tip:hover .sh-tip__bubble,
-.sh-tip:focus-visible .sh-tip__bubble {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
+  z-index: 2147483646;
 }
 
 .sh-input,

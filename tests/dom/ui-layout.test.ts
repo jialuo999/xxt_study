@@ -249,9 +249,33 @@ describe("主页紧凑布局与提示清洗", () => {
     const container = mount(h(HomePage, { controller, state, onNavigate: () => undefined }));
 
     expect(container.querySelectorAll(".sh-tip").length).toBeGreaterThan(0);
-    expect(container.querySelector(".sh-tip")?.getAttribute("title")).toBeTruthy();
     expect(container.textContent).not.toContain("默认人工复核");
     expect(container.textContent).not.toContain("最近一题");
+  });
+
+  it("悬浮提示挂在顶层浮层，不被面板裁剪", async () => {
+    const state = makeState();
+    state.settings.ui.collapsed = false;
+    const { controller } = makeController(state);
+    const container = mount(h(App, { controller }));
+    const panel = container.querySelector(".sh-panel")!;
+    const layer = container.querySelector(".sh-tip-layer")!;
+    const tip = panel.querySelector<HTMLElement>(".sh-tip")!;
+
+    expect(layer).toBeTruthy();
+    expect(panel.contains(layer)).toBe(false);
+
+    tip.dispatchEvent(new MouseEvent("mouseenter"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const bubble = layer.querySelector<HTMLElement>(".sh-tip__bubble");
+    expect(bubble).toBeTruthy();
+    expect(bubble?.getAttribute("data-open")).toBe("true");
+    expect(bubble?.textContent).toBeTruthy();
+    expect(panel.contains(bubble)).toBe(false);
+
+    tip.dispatchEvent(new MouseEvent("mouseleave"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(layer.querySelector(".sh-tip__bubble")).toBeNull();
   });
 });
 
