@@ -23,6 +23,10 @@ describe("chaoxingAdapter.matches", () => {
     expect(chaoxingAdapter.matches(new URL("https://chaoxing.com/"))).toBe(true);
     expect(chaoxingAdapter.matches(new URL(UNKNOWN_URL))).toBe(false);
     expect(chaoxingAdapter.matches(new URL("https://example.com/chaoxing.com.evil.io"))).toBe(false);
+    // 2026-12 上游新增的官方域名
+    expect(chaoxingAdapter.matches(new URL("https://mooc1.xuexitong.com/mycourse/studentstudy"))).toBe(true);
+    expect(chaoxingAdapter.matches(new URL("https://xuexi365.com/"))).toBe(true);
+    expect(chaoxingAdapter.matches(new URL("https://xuexitong.com.evil.io/"))).toBe(false);
   });
 });
 

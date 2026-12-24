@@ -28,7 +28,18 @@ export default defineConfig({
         description: "学习通自动翻页、题库检索与 AI 答题助手（默认人工复核）",
         author: "Study Helper contributors",
         license: "MIT",
-        match: ["*://*.chaoxing.com/*"],
+        // 普通用户从 Release 直接下载 .user.js；下面两项让 Tampermonkey 可自助更新
+        updateURL:
+          "https://github.com/jialuo999/xxt_study/releases/latest/download/study-helper.user.js",
+        downloadURL:
+          "https://github.com/jialuo999/xxt_study/releases/latest/download/study-helper.user.js",
+        supportURL: "https://github.com/jialuo999/xxt_study/issues",
+        // 2026-12 复核 ocsjs/ocsjs 5.11.0 的 CXProject.domains 后补齐官方新域
+        match: [
+          "*://*.chaoxing.com/*",
+          "*://*.xuexitong.com/*",
+          "*://*.xuexi365.com/*",
+        ],
         grant: [
           "GM_getValue",
           "GM_setValue",

@@ -16,7 +16,7 @@ import { observePage } from "./observe";
 import { waitForVideoEnd } from "./video";
 import {
   CARDS_MARKERS,
-  CHAIXING_HOST_SUFFIX,
+  CHAIXING_HOST_SUFFIXES,
   CHAPTER_IFRAME_SELECTORS,
   CHAPTER_MARKERS,
   QUIZ_TITLE_PATTERN,
@@ -173,7 +173,9 @@ export function detectPage(doc: Document, url?: URL): PageInfo {
 function matches(url: URL): boolean {
   try {
     const host = url.hostname.toLowerCase();
-    return host === CHAIXING_HOST_SUFFIX || host.endsWith(`.${CHAIXING_HOST_SUFFIX}`);
+    return CHAIXING_HOST_SUFFIXES.some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+    );
   } catch {
     return false;
   }

@@ -1,3 +1,4 @@
+import { CHAIXING_HOST_SUFFIXES } from "@/platform/chaoxing/selectors";
 import type {
   AnswerValue,
   FillResult,
@@ -266,7 +267,10 @@ export function isTrustedOrigin(origin: string, allowOrigins: readonly string[] 
     if (allowOrigins.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))) {
       return true;
     }
-    return host.endsWith(".chaoxing.com") || host.endsWith(".edu.cn");
+    if (CHAIXING_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`))) {
+      return true;
+    }
+    return host.endsWith(".edu.cn");
   } catch {
     return false;
   }

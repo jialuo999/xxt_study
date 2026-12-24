@@ -107,6 +107,17 @@ SOFTWARE.
 - zhu-hailin/chaoxing-ai-assistant（MIT）— https://github.com/zhu-hailin/chaoxing-ai-assistant：脚本暂停/人工暂停记账、恢复后进度连续性校验、子 frame URL 变化重新握手的产品思路。
 - Khihl-lucky/ChaoXing-AutoAnswer（MIT）— https://github.com/Khihl-lucky/ChaoXing-AutoAnswer：多标签互斥锁（按任务链分键、心跳、过期接管）的产品思路。
 
+## 2026-12 生态复核（借鉴项目近期更新）
+
+按 2026-12-24 重新核对上游仓库的近期提交，仅同步「页面/域名事实」类信息，未复制代码：
+
+- **ocsjs/ocsjs（MIT）5.11.0（2026-12-22）**
+  - `perf: 增加超星学习通 xuexitong.com 新域名`（commit `e674231`，改 `cx.ts` 的 `CXProject.domains`）→ 本项目 `@match`、适配器域名白名单与跨 frame 可信源同步加入 `xuexitong.com`、`xuexi365.com`。
+  - `perf: 增加超星考试人脸版本不运行，并且多次触发答题的BUG`（commit `8474e1f`）→ 学习通考试存在「人脸监考容器页」`/exam-ans/mooc2/exam/webmonitor` 与「整卷预览页」`/exam/preview`；本项目新增容器页识别并暂停自动流程，避免误跳整卷预览与重复触发答题。
+- **zhu-hailin/chaoxing-ai-assistant（MIT）v1.34.x（2026-11~12）**：mooc2 听力题组、UEditor 填空预填、视频弹题新版结构、外部搜索 API。属功能扩展，未纳入本轮；本轮只同步上面两项与页面识别相关的事实。
+
+相关源码：`src/platform/chaoxing/selectors.ts`、`src/platform/chaoxing/verification.ts`、`vite.config.ts`。
+
 ## 已知许可风险
 
 - `src/platform/chaoxing/font/table.json` 的字形映射数据来源 `https://www.forestpolice.org/ttf/2.0/table.json` **未声明许可**。本项目目前仅将其作为字体反爬解码用的数据表内置；若用于再分发，请先确认数据来源许可，或替换为自行生成的字形表。

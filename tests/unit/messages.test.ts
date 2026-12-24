@@ -3,6 +3,7 @@ import {
   createMessage,
   createToken,
   isFrameMessage,
+  isTrustedOrigin,
   validateFrameMessage,
 } from "../../src/core/messages";
 
@@ -95,5 +96,13 @@ describe("messages", () => {
     expect(
       validateFrameMessage({ sh: "study-helper", v: 1, t: "UNKNOWN", token: "t" }),
     ).toBeNull();
+  });
+
+  it("可信源覆盖学习通新官方域名，不误认仿冒域", () => {
+    expect(isTrustedOrigin("https://mooc1.chaoxing.com")).toBe(true);
+    expect(isTrustedOrigin("https://mooc1.xuexitong.com")).toBe(true);
+    expect(isTrustedOrigin("https://xuexi365.com")).toBe(true);
+    expect(isTrustedOrigin("https://xuexitong.com.evil.io")).toBe(false);
+    expect(isTrustedOrigin("null")).toBe(false);
   });
 });

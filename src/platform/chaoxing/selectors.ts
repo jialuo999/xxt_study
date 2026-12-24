@@ -6,8 +6,25 @@
  * 独立的 try/catch，避免某个选择器失效影响整体采集。
  */
 
-/** 学习通主域（mooc1 / mooc2-ans / i / passport 等子域） */
-export const CHAIXING_HOST_SUFFIX = "chaoxing.com";
+/**
+ * 学习通/超星官方域名后缀。
+ * 参考 ocsjs/ocsjs 5.11.0 的 CXProject.domains（2026-12 新增 xuexitong.com，
+ * 2026 年另有 xuexi365.com），本项目只取与学习通相关的三个官方域。
+ */
+export const CHAIXING_HOST_SUFFIXES = ["chaoxing.com", "xuexitong.com", "xuexi365.com"] as const;
+
+/** 主域（保留单值常量，兼容既有调用） */
+export const CHAIXING_HOST_SUFFIX = CHAIXING_HOST_SUFFIXES[0];
+
+/**
+ * 人脸监考版考试容器页：/exam-ans/mooc2/exam/webmonitor。
+ * 参考 ocsjs/ocsjs 5.11.0：该页面只是嵌套了人脸 iframe，真正答题在整卷预览页；
+ * 在容器页运行答题会造成双重触发与误跳整卷预览。
+ */
+export const EXAM_FACE_MONITOR_PATTERN = /\/exam\/webmonitor(?:\/|$)/i;
+
+/** 整卷预览（考试实际答题页） */
+export const EXAM_PREVIEW_PATTERN = /\/exam\/preview(?:\/|$)/i;
 
 /** 题目容器候选（合并选择器，保证返回顺序为文档顺序） */
 export const QUESTION_CONTAINER_SELECTOR = ".TiMu, .questionLi, [data-questionid]";
@@ -142,8 +159,9 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   },
   {
     kind: "exam",
-    pattern: /\/exam-ans\/exam\/test\/|reVersionTestStartNew|reVersionPaperMarkContentNew|\/exam\/test\//i,
-    reason: "URL 命中考试路由 /exam-ans/exam/test/",
+    pattern:
+      /\/exam-ans\/exam\/test\/|reVersionTestStartNew|reVersionPaperMarkContentNew|\/exam\/test\/|\/mooc2\/exam\/preview|\/exam\/preview/i,
+    reason: "URL 命中考试路由 /exam-ans/exam/test/ 或整卷预览 /exam/preview",
   },
   {
     kind: "homework",

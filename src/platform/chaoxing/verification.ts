@@ -8,13 +8,17 @@
  * - 不读取 Shadow DOM 中的面板 UI。
  *
  * 脚本不识别、不绕过验证码；识别到之后只负责暂停自动流程并提示用户手动处理。
+ * 另外识别「人脸监考版考试容器页」：参考 ocsjs/ocsjs 5.11.0，该页只是嵌套人脸
+ * iframe，真正答题在整卷预览页；在容器页运行会造成双重触发与误跳预览。
  */
+
+import { EXAM_FACE_MONITOR_PATTERN } from "./selectors";
 
 export interface VerificationChallenge {
   detected: boolean;
   message: string;
   /** 命中特征，仅用于日志排查 */
-  reason?: "9010" | "captcha-prompt" | "abnormal-captcha";
+  reason?: "9010" | "captcha-prompt" | "abnormal-captcha" | "face-exam";
 }
 
 const MAX_TEXT_LENGTH = 20000;
@@ -36,6 +40,15 @@ export function detectVerificationChallenge(doc: Document): VerificationChalleng
   try {
     const body = doc.body;
     if (!body) return { detected: false, message: "" };
+
+    // 人脸监考版考试容器页：优先于验证码检测，直接暂停自动流程。
+    if (isFaceExamMonitor(doc)) {
+      return {
+        detected: true,
+        message: "检测到人脸监考版考试容器页，脚本不会在此页自动答题；请在整卷预览页手动操作",
+        reason: "face-exam",
+      };
+    }
 
     const text = readVisibleText(doc);
     const title = doc.title ?? "";
@@ -62,6 +75,16 @@ export function detectVerificationChallenge(doc: Document): VerificationChalleng
     };
   } catch {
     return { detected: false, message: "" };
+  }
+}
+
+/** 人脸监考版考试容器页（/exam-ans/mooc2/exam/webmonitor） */
+function isFaceExamMonitor(doc: Document): boolean {
+  try {
+    const href = doc.location?.pathname ?? new URL(doc.URL ?? "").pathname;
+    return EXAM_FACE_MONITOR_PATTERN.test(href);
+  } catch {
+    return /(?:^|\/)exam\/webmonitor(?:\/|$)/i.test(doc.URL ?? "");
   }
 }
 
