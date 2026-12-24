@@ -80,10 +80,6 @@ export function LogsPanel({ controller, state }: Pick<PageProps, "controller" | 
         </div>
       )}
 
-      <div class="sh-hint" style="text-align:center;padding:2px 0 2px">
-        {t("logs.limit")}
-      </div>
-
       <Modal
         open={confirmClear}
         title={t("logs.clearTitle")}

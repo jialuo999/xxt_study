@@ -544,6 +544,24 @@
   color: var(--sh-faint);
 }
 
+/* 首个格子承载原顶部整行的页面状态板块 */
+.sh-stat--page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 7px 5px;
+}
+
+.sh-stat__page-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--sh-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
 .sh-hero {
   display: flex;
   align-items: center;
@@ -684,6 +702,64 @@
   font-size: 10.5px;
   color: var(--sh-faint);
   line-height: 1.4;
+}
+
+/* ---------- 悬浮提示（替代常显小字注释） ---------- */
+.sh-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--sh-border-strong);
+  color: var(--sh-muted);
+  font-size: 9px;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
+  cursor: help;
+  outline: none;
+}
+
+.sh-tip:hover,
+.sh-tip:focus-visible {
+  border-color: var(--sh-accent);
+  color: var(--sh-accent);
+}
+
+.sh-tip__bubble {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  width: max-content;
+  max-width: 230px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--sh-border-strong);
+  background: var(--sh-bg-solid);
+  box-shadow: var(--sh-shadow);
+  color: var(--sh-text);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 120ms ease, visibility 120ms ease;
+  z-index: 30;
+}
+
+.sh-tip:hover .sh-tip__bubble,
+.sh-tip:focus-visible .sh-tip__bubble {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
 }
 
 .sh-input,

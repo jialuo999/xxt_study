@@ -282,6 +282,20 @@ export function Badge({ tone = "muted", children }: { tone?: Tone; children: Com
   );
 }
 
+/**
+ * 悬浮提示：把说明性小字收进「i」图标，鼠标悬停或键盘聚焦时才展示气泡。
+ * 避免在面板里长期占一行的灰色注释。
+ */
+export function InfoTip({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <span class="sh-tip" tabIndex={0} aria-label={text} title={text}>
+      <span class="sh-tip__icon" aria-hidden="true">i</span>
+      <span class="sh-tip__bubble" role="tooltip">{text}</span>
+    </span>
+  );
+}
+
 export function Card({
   title,
   hint,
@@ -292,7 +306,7 @@ export function Card({
   title?: string;
   hint?: string;
   accent?: boolean;
-  children: ComponentChildren;
+  children?: ComponentChildren;
   action?: ComponentChildren;
 }) {
   return (
@@ -300,8 +314,12 @@ export function Card({
       {title || action ? (
         <div class="sh-row sh-row--between" style="margin-bottom:8px">
           <div>
-            {title ? <div class="sh-card__title">{title}</div> : null}
-            {hint ? <div class="sh-card__hint">{hint}</div> : null}
+            {title ? (
+              <div class="sh-row" style="gap:6px;align-items:center">
+                <span class="sh-card__title">{title}</span>
+                <InfoTip text={hint} />
+              </div>
+            ) : null}
           </div>
           {action}
         </div>
@@ -351,10 +369,11 @@ export function CollapsibleCard({
             <Icon name="chevronDown" size={14} />
           </span>
           <span class="sh-collapse-copy">
-            <span class="sh-card__title">{title}</span>
-            {open && hint ? (
-              <span class="sh-card__hint">{hint}</span>
-            ) : !open && (summary || hint) ? (
+            <span class="sh-row" style="gap:6px;align-items:center">
+              <span class="sh-card__title">{title}</span>
+              {open && hint ? <InfoTip text={hint} /> : null}
+            </span>
+            {!open && (summary || hint) ? (
               <span class="sh-card__hint">{summary ?? hint}</span>
             ) : null}
           </span>
@@ -418,8 +437,10 @@ export function Toggle({
   return (
     <div class="sh-toggle-row">
       <div class="sh-toggle-copy">
-        <div class="sh-toggle-copy__title">{label}</div>
-        {description ? <div class="sh-toggle-copy__desc">{description}</div> : null}
+        <span class="sh-row" style="gap:6px;align-items:center">
+          <span class="sh-toggle-copy__title">{label}</span>
+          <InfoTip text={description} />
+        </span>
       </div>
       <button
         type="button"
@@ -451,10 +472,12 @@ export function Field({
   return (
     <div class="sh-field">
       <label class="sh-label" for={id}>
-        {label}
+        <span class="sh-row" style="gap:6px;align-items:center">
+          {label}
+          <InfoTip text={hint} />
+        </span>
       </label>
       {children}
-      {hint ? <div class="sh-hint">{hint}</div> : null}
     </div>
   );
 }

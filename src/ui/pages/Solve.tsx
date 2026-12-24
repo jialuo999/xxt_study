@@ -8,7 +8,6 @@ import {
   EmptyState,
   Progress,
   Segmented,
-  Spinner,
 } from "@/ui/components";
 import {
   SOURCE_TONE,
@@ -38,7 +37,6 @@ export function SolvePage({ controller, state }: PageProps) {
   const solved = questions.filter((question) => results[question.id]?.status === "solved").length;
   const pending = questions.filter((question) => results[question.id]?.status === "pending").length;
   const failed = questions.filter((question) => results[question.id]?.status === "failed").length;
-  const filledCount = state.filledQuestionIds.length;
   const hintMode = settings.solving.mode === "hint";
   const sectionStates = settings.ui.sectionStates ?? {};
   const confidence = Math.round(settings.solving.minConfidence * 100);
@@ -50,7 +48,10 @@ export function SolvePage({ controller, state }: PageProps) {
 
   return (
     <div class="sh-stack">
-      <Card accent>
+      <Card
+        accent
+        hint={t("solve.cardHint", { mode: modeLabel(settings.solving.mode) })}
+      >
         <div class="sh-row sh-row--between">
           <div class="sh-grow">
             <div class="sh-card__title">
@@ -108,13 +109,51 @@ export function SolvePage({ controller, state }: PageProps) {
             {t("solve.submit")}
           </Button>
         </div>
-        <div class="sh-hint" style="margin-top:6px">
-          {hintMode
-            ? t("solve.hintMode")
-            : t("solve.filledHint", { filled: filledCount, total: questions.length })}
-        </div>
       </Card>
 
+      {questions.length === 0 ? (
+        <EmptyState
+          icon="scan"
+          title={t("solve.emptyTitle")}
+          description={t("solve.emptyDesc")}
+          action={
+            <Button size="sm" icon="refresh" disabled={busy} onClick={() => void controller.refresh()}>
+              {t("solve.rescan")}
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          <Segmented<Filter>
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: t("solve.filterAll", { count: questions.length }) },
+              { value: "pending", label: t("solve.filterPending", { count: pending }) },
+              { value: "solved", label: t("solve.filterSolved", { count: solved }) },
+              { value: "failed", label: t("solve.filterFailed", { count: failed }) },
+            ]}
+          />
+          <div class="sh-list">
+            {visible.map((question) => (
+              <QuestionItem
+                key={question.id}
+                question={question}
+                result={results[question.id]}
+              />
+            ))}
+            {visible.length === 0 ? (
+              <EmptyState
+                icon="check"
+                title={t("solve.filterEmptyTitle")}
+                description={t("solve.filterEmptyDesc")}
+              />
+            ) : null}
+          </div>
+        </>
+      )}
+
+      {/* 设置类板块统一放最下面，题目的答案输出始终在它们上面 */}
       <CollapsibleCard
         id={SECTION_KEYS.solveSolving}
         title={t("solve.settingsTitle")}
@@ -149,57 +188,6 @@ export function SolvePage({ controller, state }: PageProps) {
       >
         <AiPanel controller={controller} state={state} />
       </CollapsibleCard>
-
-      {questions.length === 0 ? (
-        <EmptyState
-          icon="scan"
-          title={t("solve.emptyTitle")}
-          description={t("solve.emptyDesc")}
-          action={
-            <Button size="sm" icon="refresh" disabled={busy} onClick={() => void controller.refresh()}>
-              {t("solve.rescan")}
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          <Segmented<Filter>
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: t("solve.filterAll", { count: questions.length }) },
-              { value: "pending", label: t("solve.filterPending", { count: pending }) },
-              { value: "solved", label: t("solve.filterSolved", { count: solved }) },
-              { value: "failed", label: t("solve.filterFailed", { count: failed }) },
-            ]}
-          />
-          {state.status === "solving" ? (
-            <div class="sh-row sh-small sh-muted" style="justify-content:center;gap:6px">
-              <Spinner size={13} /> {t("solve.solvingHint")}
-            </div>
-          ) : null}
-          <div class="sh-list">
-            {visible.map((question) => (
-              <QuestionItem
-                key={question.id}
-                question={question}
-                result={results[question.id]}
-              />
-            ))}
-            {visible.length === 0 ? (
-              <EmptyState
-                icon="check"
-                title={t("solve.filterEmptyTitle")}
-                description={t("solve.filterEmptyDesc")}
-              />
-            ) : null}
-          </div>
-        </>
-      )}
-
-      <div class="sh-hint" style="text-align:center;padding:2px 0 6px">
-        {t("solve.footer")}
-      </div>
     </div>
   );
 }

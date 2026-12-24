@@ -147,6 +147,7 @@ const ZH = {
 
   // ---- 答题页 ----
   "solve.title": "{kind} · {count} 题",
+  "solve.cardHint": "当前模式「{mode}」；题目与答案输出在下方，答题设置、AI 接口放在页面最下面",
   "solve.autoSubmitSuffix": " · 自动提交",
   "solve.manualSubmitSuffix": " · 手动提交",
   "solve.examProtected": "考试保护",
@@ -193,7 +194,7 @@ const ZH = {
   "bank.statEntries": "题库条目",
   "bank.statUpdated": "最近更新",
   "bank.importTitle": "导入题库",
-  "bank.importHint": "仅支持 CSV，自动去重、按题干内容匹配",
+  "bank.importHint": "仅支持 CSV，按题干内容匹配；列：type, question, optionA-F（或 options）, answer, source，中文表头也可",
   "bank.unsupportedFormat": "只支持 CSV 题库；Excel 请另存为 CSV（UTF-8）后再导入",
   "bank.available": "可用",
   "bank.empty": "空",
@@ -483,6 +484,12 @@ const ZH = {
   "next.noButton": "未找到「下一节/下一章/下一页/下一题」按钮",
   "next.error": "翻页异常：{message}",
 
+  // ---- 平台填答结果（chaoxing/fill.ts） ----
+  "fill.faceMonitorPage": "当前是人脸监考版考试容器页，脚本不在此页填答；请到答题页手动操作",
+  "fill.readOnlyPage": "当前是试卷预览/只读页面，没有可填写的输入框，已跳过填答",
+  "fill.pageNavigated": "填答过程中页面发生跳转（可能进入了试卷预览），已停止后续填答",
+  "fill.optionNotClickable": "以下选项无法点击填入",
+
   // ---- 平台提交结果（chaoxing/submit.ts） ----
   "submit.loginRedirect": "提交后页面跳转到登录/验证页，提交状态未知，请人工确认",
   "submit.resultPage": "提交后页面已跳转至结果页",
@@ -645,6 +652,7 @@ const EN: Record<MessageKey, string> = {
 
   // ---- Solve ----
   "solve.title": "{kind} · {count} questions",
+  "solve.cardHint": "Mode: {mode}. Answers are listed below; solving settings and the AI API sit at the very bottom.",
   "solve.autoSubmitSuffix": " · auto submit",
   "solve.manualSubmitSuffix": " · manual submit",
   "solve.examProtected": "Exam protected",
@@ -691,7 +699,7 @@ const EN: Record<MessageKey, string> = {
   "bank.statEntries": "Bank entries",
   "bank.statUpdated": "Last updated",
   "bank.importTitle": "Import bank",
-  "bank.importHint": "CSV only, deduplicated and matched by stem content",
+  "bank.importHint": "CSV only, matched by stem content; columns: type, question, optionA-F (or options), answer, source (Chinese headers also work)",
   "bank.unsupportedFormat": "CSV only; save Excel sheets as CSV (UTF-8) before importing",
   "bank.available": "Ready",
   "bank.empty": "Empty",
@@ -988,6 +996,13 @@ const EN: Record<MessageKey, string> = {
   "next.noPendingChapter": "No unfinished chapters in the catalog",
   "next.noButton": "No next-section/next-chapter/next-page/next-question button found",
   "next.error": "Turning the page failed: {message}",
+
+  // ---- Platform fill results ----
+  "fill.faceMonitorPage":
+    "Face-proctored exam container page; the script does not fill here. Use the answer page manually",
+  "fill.readOnlyPage": "Paper preview/read-only page without fillable inputs; fill skipped",
+  "fill.pageNavigated": "Page navigated during filling (possibly into paper preview); filling stopped",
+  "fill.optionNotClickable": "These options could not be clicked to fill",
 
   // ---- Platform submit results ----
   "submit.loginRedirect":

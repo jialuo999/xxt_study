@@ -4,7 +4,15 @@ import { applyLanguage, t } from "@/core/i18n";
 import type { UiController, UiState } from "./contract";
 import { useController } from "./useController";
 import { Badge, Icon, IconButton, Modal, Button } from "./components";
-import { TABS, tabLabel, type TabId } from "./tabs";
+import {
+  TABS,
+  persistPanelScroll,
+  persistTab,
+  readInitialTab,
+  readPanelScroll,
+  tabLabel,
+  type TabId,
+} from "./tabs";
 import { HomePage } from "./pages/Home";
 import { SolvePage } from "./pages/Solve";
 import { BankPage } from "./pages/Bank";
@@ -25,6 +33,7 @@ export function App({ controller }: { controller: UiController }) {
   const [position, setPosition] = useState<Position>(() => resolvePosition(state));
   const [, forceTheme] = useState(0);
   const positionRef = useRef(position);
+  const contentRef = useRef<HTMLDivElement>(null);
   positionRef.current = position;
 
   const collapsed = state.settings.ui.collapsed;
@@ -38,6 +47,25 @@ export function App({ controller }: { controller: UiController }) {
     const next = resolvePosition(state);
     setPosition(next);
   }, [state.settings.ui.x, state.settings.ui.y, state.settings.ui.width, state.settings.ui.height]);
+
+  // 记住当前标签：换题/翻页导致页面与脚本一起刷新后，仍回到原来的板块
+  useEffect(() => {
+    persistTab(tab);
+  }, [tab]);
+
+  // 面板重新挂载（或重新展开）时恢复上次滚动位置
+  useEffect(() => {
+    if (collapsed) return;
+    const el = contentRef.current;
+    if (!el) return;
+    const target = readPanelScroll();
+    if (target <= 0) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (contentRef.current) contentRef.current.scrollTop = target;
+      });
+    });
+  }, [collapsed]);
 
   useEffect(() => {
     const onResize = () => {
@@ -251,7 +279,11 @@ export function App({ controller }: { controller: UiController }) {
             </div>
           ) : null}
 
-          <div class="sh-content">
+          <div
+            class="sh-content"
+            ref={contentRef}
+            onScroll={(event) => persistPanelScroll(event.currentTarget.scrollTop)}
+          >
             {tab === "home" ? (
               <HomePage controller={controller} state={state} onNavigate={setTab} />
             ) : null}
@@ -347,9 +379,4 @@ function resolvePosition(state: UiState): Position {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
-}
-
-function readInitialTab(): TabId {
-  const hash = window.location.hash.replace(/^#/, "").trim().toLowerCase();
-  return TABS.some((item) => item.id === hash) ? (hash as TabId) : "home";
 }

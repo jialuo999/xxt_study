@@ -2,57 +2,69 @@
 
 # Xxt Study
 
-Brings **automatic page turning**, **question recognition and answering**, **local question-bank lookup**, and **AI solving** to study-platform pages.
+A small helper for Chaoxing (学习通) study pages: **auto page turning**, **question recognition and answering**, **local question-bank lookup**, and **AI solving**.
 
+You only need a browser extension and one downloaded file. **No `npm`, no build, no coding.**
 
+---
+
+## Install (about 2 minutes)
+
+**Step 1 — Install Tampermonkey**
+
+Install [Tampermonkey](https://www.tampermonkey.net/) in Chrome / Edge / Firefox, then enable it in your browser's extension manager.
+
+**Step 2 — Install the script**
+
+Click the install link, then press **Install** on the page Tampermonkey opens:
+
+> 👉 **[Install study-helper.user.js](https://github.com/jialuo999/xxt_study/releases/latest/download/study-helper.user.js)**
+
+If the link above does not open the install page:
+
+1. Go to [Releases](https://github.com/jialuo999/xxt_study/releases/latest) and download `study-helper.user.js`.
+2. Open the Tampermonkey dashboard → **Utilities** → **Import from file** → pick the downloaded `.user.js`.
+3. Confirm the install.
+
+**Step 3 — Use it**
+
+Open a Chaoxing (学习通) page. A floating ball appears in the bottom-right corner. Click it, or press `Alt+Shift+S`, to open the panel.
+
+> The script checks for updates through Tampermonkey. To update manually, open the Tampermonkey dashboard → **Check for updates**, or click the install link again.
+
+---
+
+## First-time checklist
+
+| What you want | Where to go |
+| --- | --- |
+| See what the script found on the page | Panel → **Home** |
+| Scan questions and view answers | Panel → **Answer** (答题) |
+| Turn on auto page turning / auto answer | Panel → **Answer** → the settings at the bottom of the page |
+| Import your own question bank | Panel → **Question bank** → import a `.csv` file |
+| Use AI to solve questions | Panel → **Answer** → **AI interface** at the bottom, fill in your own API key |
+| Change language or theme | Panel → **Settings** |
+
+Hover the small **ⓘ** icons for hints; the interface no longer shows long inline notes.
+
+---
 
 ## Features
 
-- **Automatic page turning**
+- Automatic page turning, chapter-tree navigation, sequential playback of multiple task points
+- Reading / PDF / document / PPT task points
+- Font-based anti-scraping decoding
+- Local question-bank matching (matched by **question text**, so shuffled options still match)
+- AI solving (you connect your own API)
+- UI language: Chinese / English, follows the browser language by default
 
-- **Chapter tree navigation**
+---
 
-- **Sequential playback of multiple task points**
+## Question bank: CSV only
 
-- **Reading / PDF / document / PPT tasks**
+The question bank accepts **CSV files only** (`.csv`, UTF-8). Download the example and edit it in Excel / WPS / Notepad:
 
-- **Font-based anti-scraping decoding**
-
-- **Local question-bank matching**
-
-- **AI solving** (requires you to connect your own API)
-
-- **UI language**: Chinese / English, follows the browser language by default.
-
-## Installation
-
-```bash
-npm install
-npm run build
-```
-
-Build output: `dist/study-helper.user.js`.
-
-1. Install [Tampermonkey](https://www.tampermonkey.net/)
-2. Open the Tampermonkey dashboard → Utilities → Import from file, and select `dist/study-helper.user.js`.
-3. Open a Chaoxing (学习通) page; a floating ball appears in the bottom-right corner. Click it or press `Alt+Shift+S` to expand the panel.
-
-Development and debugging:
-
-```bash
-npm run dev          # Vite dev server + userscript injection
-npm test             # Unit / DOM / integration tests
-npm run test:sandbox # Test workaround inside a restricted Windows sandbox
-npm run typecheck    # TypeScript
-```
-
-After building, open `dev/preview.html` to view the local mock assignment page and the floating panel (just open it via `file://`; no real account is required).
-
-## Question bank
-
-See [`examples/questions.sample.csv`](examples/questions.sample.csv) for an example.
-
-##### CSV / TSV
+[`examples/questions.sample.csv`](examples/questions.sample.csv)
 
 ```csv
 type,question,optionA,optionB,optionC,optionD,answer,source
@@ -62,108 +74,49 @@ judge,地球是圆的。,正确,错误,,,对,自建题库
 fill,中国的首都是____。,北京,,,,,北京,自建题库
 ```
 
-Generic columns are also supported:
+A compact `options` column also works:
 
 ```csv
 type,question,options,answer,source
 single,下列哪个是质数？,"2|4|6|8",A,自建题库
 ```
 
-##### JSON
+Answer formats:
 
-```json
-[
-  {
-    "type": "single",
-    "question": "下列哪个是质数？",
-    "options": ["2", "4", "6", "8"],
-    "answer": "A",
-    "source": "自建题库"
-  },
-  {
-    "type": "judge",
-    "question": "地球是圆的。",
-    "answer": "对"
-  }
-]
-```
+- Choice: `A`, `AC`, `A,C`, `A、C`, or the full option text
+- True/false: `对/错`, `正确/错误`, `√/×`, `T/F`, `true/false`
+- Fill-in-the-blank: separate blanks with `|`, `；`, `;`, or a newline
+- Short answer: just the text
 
-##### TXT
+Using `.xlsx`? Save the sheet as CSV (UTF-8) first.
 
-One question per line: `question<TAB>answer` or `question==answer`.
+> Matching is based on the **question text**, not the options. Reordered or reworded options do not break a match.
 
-##### Answer formats
+---
 
-- Choice questions: `A`, `AC`, `A,C`, `A、C`, or the full option text;
-- True/false questions: `对/错`, `正确/错误`, `√/×`, `T/F`, `true/false`;
-- Fill-in-the-blank questions: separate multiple blanks with `|`, `；`, `;`, or newlines;
-- Short-answer questions: just write the text.
+## FAQ
 
-For `.xlsx` files, save the sheet as CSV (UTF-8) first.
+**The floating ball does not appear.**
+Check that Tampermonkey is enabled, the script is enabled in its dashboard, and the page domain is an official Chaoxing / 学习通 domain. Refresh the page.
 
-#### Remote question bank
+**Answers are not filled in.**
+Some pages are read-only previews or face-proctored exam containers; the script deliberately skips those to avoid jumping into paper preview. Use the normal answer page. Check the panel → **Logs** for the reason.
 
-Once enabled under **Question bank → Bank settings**, the script sends the following to the configured URL:
+**I clicked "next question" and the panel jumped back to Home.**
+The script now remembers the last tab and scroll position; if it still happens, refresh once and check the **Logs** tab.
 
-```json
-{
-  "question": "题干",
-  "type": "single",
-  "options": [{ "key": "A", "text": "选项 1" }]
-}
-```
+**Do I need to run `npm`?**
+No. `npm` is only for people developing or building the script from source. See the [Advanced & Developer Guide](ADVANCED.md).
 
-Expected response:
+---
 
-```json
-{ "answer": ["A"], "confidence": 0.92 }
-```
+## More
 
-`answerPath` / `confidencePath` support dot paths (e.g. `data.answer`). No third-party question-bank keys are bundled; if the request fails, the script automatically falls back to AI.
+- [Advanced & Developer Guide](ADVANCED.md) — AI / remote question bank / auto-turn settings, supported pages, generic adapter, dev commands, build & test
+- [中文高级与开发文档](ADVANCED.zh-CN.md)
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — attribution and licenses
 
-## Supported pages
-
-| Page                                                  | Capability                                                 |
-| ----------------------------------------------------- | ---------------------------------------------------------- |
-| `/mycourse/studentstudy` chapter study                | Automatic page turning, resume                             |
-| `/knowledge/cards` knowledge cards                    | In-card paging, wait for video, skip completed task points |
-| `ananas/modules/video/` video                         | Wait for playback to finish                                |
-| `pan-yz.chaoxing.com/screen/...` document preview     | Auto-scroll to the end (reading / document task points)    |
-| `ananas/modules/pdf/`, `/readsvr/` document / reading | Auto-scroll / page turning (when a task point is detected) |
-| `/work/doHomeWorkNew` and other assignment pages      | Collect, fill in, submit                                   |
-| `/exam-ans/exam/test/...` exam                        | Collect / fill in / submit (disabled by default)           |
-
-## Adding other platforms
-
-The first version's `@match` covers Chaoxing (学习通) only. To support another platform:
-
-1. Add the target domain (e.g. `*://*.example.com/*`) to `userscript.match` in `vite.config.ts`, then rebuild and reinstall.
-2. In the panel, open **Settings → Advanced & generic adapter** and enter the selector JSON, for example:
-
-```json
-{
-  "name": "作业",
-  "matches": ["example.com"],
-  "questionContainer": ".question",
-  "stem": ".stem",
-  "options": ".option",
-  "typeLabel": ".type",
-  "nextButton": ".next",
-  "submitButton": ".submit"
-}
-```
-
-3. Save and refresh the page. The generic adapter is experimental; for complex pages, implementing a dedicated `PlatformAdapter` is still recommended.
-
-## About
-
-Developed by jialuo · https://github.com/jialuo999/xxt_study
-
-## License and acknowledgments
-
-This project is released under the MIT License; see [LICENSE](LICENSE). The selectors and page structures take inspiration from the MIT-licensed project [CodFrm/cxmooc-tools](https://github.com/CodFrm/cxmooc-tools); full attribution and license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-Feature inspiration from other projects is used for product design only; the concrete list and license status are likewise recorded in THIRD_PARTY_NOTICES.md.
+Developed by jialuo · https://github.com/jialuo999/xxt_study · MIT License, see [LICENSE](LICENSE).
 
 ---
 

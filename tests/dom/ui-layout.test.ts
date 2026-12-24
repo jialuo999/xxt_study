@@ -7,6 +7,7 @@ import { BankPage } from "../../src/ui/pages/Bank";
 import { SettingsPage } from "../../src/ui/pages/Settings";
 import { DEFAULT_SETTINGS, type Settings } from "../../src/core/settings";
 import { setLocale } from "../../src/core/i18n";
+import { persistTab, readInitialTab } from "../../src/ui/tabs";
 import type { UiController, UiState } from "../../src/ui/contract";
 
 /** 界面测试固定中文，语言切换本身单独测；默认 "auto" 在 jsdom 下会解析成英文。 */
@@ -229,7 +230,61 @@ describe("导航与主页布局", () => {
   });
 });
 
+describe("主页紧凑布局与提示清洗", () => {
+  it("统计行首格承载页面状态，不再有独立 hero 与「已连接帧」", () => {
+    const state = makeState();
+    const { controller } = makeController(state);
+    const container = mount(h(HomePage, { controller, state, onNavigate: () => undefined }));
+
+    expect(container.querySelector(".sh-hero")).toBeNull();
+    expect(container.textContent).not.toContain("已连接帧");
+    const grid = container.querySelector(".sh-grid");
+    expect(grid?.firstElementChild?.classList.contains("sh-stat--page")).toBe(true);
+    expect(grid?.querySelectorAll(".sh-stat").length).toBe(4);
+  });
+
+  it("说明性小字改为悬浮提示，页脚注释移除", () => {
+    const state = makeState();
+    const { controller } = makeController(state);
+    const container = mount(h(HomePage, { controller, state, onNavigate: () => undefined }));
+
+    expect(container.querySelectorAll(".sh-tip").length).toBeGreaterThan(0);
+    expect(container.querySelector(".sh-tip")?.getAttribute("title")).toBeTruthy();
+    expect(container.textContent).not.toContain("默认人工复核");
+    expect(container.textContent).not.toContain("最近一题");
+  });
+});
+
 describe("答题页就近设置", () => {
+  it("答题设置与 AI 接口在答案输出下方", () => {
+    const settings = makeSettings();
+    settings.ui.sectionStates = { "solve.solving": true, "solve.ai": true };
+    const state = makeState({ settings });
+    state.questions = [
+      {
+        id: "q1",
+        type: "single",
+        stem: "题目一",
+        options: [{ key: "A", text: "甲" }],
+        hasImage: false,
+        frameId: "top",
+        index: 0,
+      },
+    ];
+    const { controller } = makeController(state);
+    const container = mount(h(SolvePage, { controller, state, onNavigate: () => undefined }));
+
+    const list = container.querySelector(".sh-list");
+    const settingsCard = container.querySelector('[data-section="solve.solving"]');
+    const aiCard = container.querySelector('[data-section="solve.ai"]');
+    expect(list).not.toBeNull();
+    expect(settingsCard).not.toBeNull();
+    expect(aiCard).not.toBeNull();
+    // DOCUMENT_POSITION_FOLLOWING：设置卡片在列表之后
+    expect(Boolean(list && list.compareDocumentPosition(settingsCard!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(list && list.compareDocumentPosition(aiCard!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
   it("答题设置与 AI 接口默认收起，点击标题写入对应 key", () => {
     const state = makeState();
     const { controller, saveSettings } = makeController(state);
@@ -454,5 +509,18 @@ describe("语言选项与关于", () => {
     expect(link).not.toBeNull();
     expect(link?.getAttribute("href")).toBe("https://github.com/jialuo999/xxt_study");
     expect(link?.getAttribute("target")).toBe("_blank");
+  });
+});
+
+describe("标签位置恢复", () => {
+  it("刷新后回到上次所在标签，而不是主页", () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    persistTab("bank");
+    expect(readInitialTab()).toBe("bank");
+    persistTab("solve");
+    expect(readInitialTab()).toBe("solve");
+    localStorage.clear();
+    sessionStorage.clear();
   });
 });

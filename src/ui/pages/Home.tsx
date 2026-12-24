@@ -7,7 +7,7 @@ import {
   Select,
   Stat,
 } from "@/ui/components";
-import { modeLabel, pageKindLabel, questionTypeLabel, sourceLabel } from "@/ui/labels";
+import { modeLabel, pageKindLabel } from "@/ui/labels";
 import { VIDEO_RATES } from "@/core/settings";
 import { applyLanguage, t } from "@/core/i18n";
 import { AutoTurnPanel } from "@/ui/panels/AutoTurnPanel";
@@ -29,6 +29,11 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
   const examBlocked = page.kind === "exam" && !settings.solving.allowExam;
   const filledCount = state.filledQuestionIds.length;
   const hintMode = settings.solving.mode === "hint";
+  const turnStatus = autoTurn.running
+    ? autoTurn.message || t("home.autoTurnWaiting")
+    : settings.autoTurn.enabled
+      ? t("home.autoTurnEnabled")
+      : t("home.autoTurnDisabled");
   const sectionStates = settings.ui.sectionStates ?? {};
   const openSolveSection = (key: SectionKey) => {
     openSection(controller, key);
@@ -37,84 +42,65 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
 
   return (
     <div class="sh-stack">
-      <div class="sh-hero">
-        <div class="sh-hero__icon">
-          <Icon name="layers" size={18} />
-        </div>
-        <div class="sh-grow">
-          <div class="sh-row" style="gap:6px;flex-wrap:wrap">
-            <span style="font-weight:700;font-size:12.5px">{pageKindLabel(page.kind)}</span>
-            <Badge tone={page.supported ? "success" : "muted"}>
-              {page.supported ? t("home.supported") : t("home.unsupported")}
-            </Badge>
-          </div>
-          <div class="sh-faint sh-small sh-truncate" style="margin-top:2px">
-            {safeHost(page.url)}
-            {frames.length > 1 ? t("home.frameCount", { count: frames.length }) : ""}
-          </div>
-        </div>
-        <Badge tone={state.status === "error" ? "danger" : busy ? "warn" : "accent"}>
-          {state.statusText || t("app.statusIdle")}
-        </Badge>
-      </div>
-
       {examBlocked ? (
-        <Card accent>
-          <div class="sh-row" style="align-items:flex-start">
-            <Icon name="shield" size={16} />
-            <div class="sh-grow">
-              <div class="sh-card__title">{t("home.examProtectedTitle")}</div>
-              <div class="sh-card__hint">{t("home.examProtectedBody")}</div>
-            </div>
-          </div>
-          <div style="margin-top:8px">
-            <Button
-              size="sm"
-              variant="ghost"
-              icon="settings"
-              onClick={() => openSolveSection(SECTION_KEYS.solveSolving)}
-            >
-              {t("home.goSolveSettings")}
-            </Button>
-          </div>
+        <Card accent title={t("home.examProtectedTitle")} hint={t("home.examProtectedBody")}>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="shield"
+            onClick={() => openSolveSection(SECTION_KEYS.solveSolving)}
+          >
+            {t("home.goSolveSettings")}
+          </Button>
         </Card>
       ) : null}
 
       {!settings.ai.apiKey && settings.ai.enabled ? (
-        <Card>
-          <div class="sh-row" style="align-items:flex-start">
-            <Icon name="key" size={16} />
-            <div class="sh-grow">
-              <div class="sh-card__title">{t("home.missingKeyTitle")}</div>
-              <div class="sh-card__hint">{t("home.missingKeyBody")}</div>
-            </div>
+        <Card
+          title={t("home.missingKeyTitle")}
+          hint={t("home.missingKeyBody")}
+          action={
             <Button
               size="sm"
               variant="ghost"
+              icon="key"
               onClick={() => openSolveSection(SECTION_KEYS.solveAi)}
             >
               {t("home.configure")}
             </Button>
-          </div>
-        </Card>
+          }
+        />
       ) : null}
 
       <div class="sh-grid">
+        {/* 原顶部整行「页面状态」板块压缩到统计行第一个格子；「已连接帧」格子取消 */}
+        <div
+          class="sh-stat sh-stat--page"
+          title={`${safeHost(page.url)}${frames.length > 1 ? t("home.frameCount", { count: frames.length }) : ""}`}
+        >
+          <div class="sh-row" style="justify-content:center;gap:5px">
+            <Icon name="layers" size={15} />
+            <span class="sh-stat__page-name">{pageKindLabel(page.kind)}</span>
+          </div>
+          <div class="sh-row" style="justify-content:center;gap:4px;margin-top:5px;flex-wrap:wrap">
+            <Badge tone={page.supported ? "success" : "muted"}>
+              {page.supported ? t("home.supported") : t("home.unsupported")}
+            </Badge>
+            <Badge tone={state.status === "error" ? "danger" : busy ? "warn" : "accent"}>
+              {state.statusText || t("app.statusIdle")}
+            </Badge>
+          </div>
+        </div>
         <Stat value={questions.length} label={t("home.statQuestions")} />
         <Stat value={solved} label={t("home.statSolved")} />
         <Stat value={pending} label={t("home.statPending")} />
-        <Stat value={frames.length || 1} label={t("home.statFrames")} />
       </div>
 
       <Card
         title={t("home.autoTurn")}
-        hint={
-          autoTurn.running
-            ? autoTurn.message || t("home.autoTurnWaiting")
-            : settings.autoTurn.enabled
-              ? t("home.autoTurnEnabled")
-              : t("home.autoTurnDisabled")
-        }
+        hint={`${turnStatus} · ${
+          settings.autoTurn.waitVideoEnd ? t("home.waitMedia") : t("home.noWaitMedia")
+        }`}
         accent
         action={
           <Badge tone={autoTurn.running ? "success" : "muted"}>
@@ -141,9 +127,6 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
                 }))}
               />
             </div>
-          </div>
-          <div class="sh-small sh-faint">
-            {settings.autoTurn.waitVideoEnd ? t("home.waitMedia") : t("home.noWaitMedia")}
           </div>
           <div class="sh-actions">
             {autoTurn.running ? (
@@ -190,7 +173,10 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
 
       <Card
         title={t("home.quickActions")}
-        hint={t("home.currentMode", { mode: modeLabel(settings.solving.mode) })}
+        hint={`${t("home.currentMode", { mode: modeLabel(settings.solving.mode) })} · ${t(
+          "home.filledHint",
+          { filled: filledCount, total: questions.length },
+        )}`}
         action={
           <Button size="sm" variant="ghost" onClick={() => onNavigate("solve")}>
             {t("home.viewQuestions")}
@@ -224,25 +210,7 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
             {t("home.submit")}
           </Button>
         </div>
-        <div class="sh-hint" style="margin-top:6px">
-          {t("home.filledHint", { filled: filledCount, total: questions.length })}
-        </div>
-        {questions.length > 0 ? (
-          <div class="sh-hint" style="margin-top:8px">
-            {t("home.latestQuestion")}
-            {questionTypeLabel(questions[0].type)} ·{" "}
-            {results[questions[0].id]
-              ? `${sourceLabel(results[questions[0].id].source)} · ${Math.round(
-                  results[questions[0].id].confidence * 100,
-                )}%`
-              : t("home.notSolved")}
-          </div>
-        ) : null}
       </Card>
-
-      <div class="sh-hint" style="text-align:center;padding:2px 0 6px">
-        {t("home.footer")}
-      </div>
     </div>
   );
 }

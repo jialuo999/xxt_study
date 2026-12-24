@@ -211,3 +211,74 @@ describe("fillAnswer 简答题", () => {
     expect(result.message).toContain("简答");
   });
 });
+
+/** 只读预览页：有题目容器、选项全是链接、没有任何可填写控件 */
+const PREVIEW_HTML = `
+<div class="questionLi">
+  <div class="TiMu" data-questionid="preview-1">
+    <div class="mark_name">【单选题】</div>
+    <div class="Zy_TItle clearfix"><div class="clearfix">1、只读预览题？</div></div>
+    <div class="Zy_ulTk"><ul>
+      <li class="clearfix"><a href="/exam-ans/mooc2/exam/preview">A、甲</a></li>
+      <li class="clearfix"><a href="/exam-ans/mooc2/exam/preview">B、乙</a></li>
+    </ul></div>
+  </div>
+</div>`;
+
+const PREVIEW_URL = "https://mooc1.chaoxing.com/exam-ans/mooc2/exam/preview?courseId=1";
+
+describe("fillAnswer 页面安全守卫", () => {
+  it("人脸监考版考试容器页直接跳过填答", async () => {
+    const { ctx, questions } = setup(singleHtml);
+    ctx.url = new URL("https://mooc1.xuexitong.com/exam-ans/mooc2/exam/webmonitor?courseId=1");
+    const result = await chaoxingAdapter.fillAnswer(ctx, questions[0], {
+      kind: "choice",
+      keys: ["B"],
+    }, { delayMs: FAST });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("人脸监考");
+    expect(checkedValues("single-q1")).toEqual([]);
+  });
+
+  it("整卷预览/只读页没有可交互控件时跳过填答", async () => {
+    const ctx = makeContext(PREVIEW_HTML, PREVIEW_URL, "试卷预览");
+    const questions = chaoxingAdapter.collectQuestions(ctx);
+    expect(questions).toHaveLength(1);
+    const result = await chaoxingAdapter.fillAnswer(ctx, questions[0], {
+      kind: "choice",
+      keys: ["A"],
+    }, { delayMs: FAST });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("预览");
+  });
+
+  it("带链接的选项容器不会被点击，避免误跳试卷预览", async () => {
+    const before = window.location.href;
+    const { ctx, questions } = setup(PREVIEW_HTML);
+    const result = await chaoxingAdapter.fillAnswer(ctx, questions[0], {
+      kind: "choice",
+      keys: ["A"],
+    }, { delayMs: FAST });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("无法点击填入");
+    expect(window.location.href).toBe(before);
+  });
+
+  it("填答过程中页面发生跳转时立即停止", async () => {
+    const navHtml = PREVIEW_HTML.replace(/<a href="[^"]*">/g, "<span>").replace(/<\/a>/g, "</span>");
+    const { ctx, questions } = setup(navHtml);
+    document.querySelector<HTMLElement>(".Zy_ulTk li")?.addEventListener("click", () => {
+      window.history.pushState({}, "", "/exam-ans/mooc2/exam/preview");
+    });
+    try {
+      const result = await chaoxingAdapter.fillAnswer(ctx, questions[0], {
+        kind: "choice",
+        keys: ["A"],
+      }, { delayMs: FAST });
+      expect(result.ok).toBe(false);
+      expect(result.message).toContain("页面发生跳转");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+});

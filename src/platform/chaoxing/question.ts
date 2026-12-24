@@ -10,7 +10,7 @@
  * - 返回的题目顺序即页面顺序，index 从 0 开始。
  */
 import type { Option, Question, QuestionType } from "../../core/types";
-import { hashString, normalizeOption, normalizeText, parseJudge } from "../../utils/text";
+import { hashString, normalizeOption, normalizeText, parseJudge, textSimilarity } from "../../utils/text";
 import { queryAll, queryFirst, textOf } from "../../utils/dom";
 import { decodeObfuscatedText } from "./font/decoder";
 import {
@@ -51,6 +51,8 @@ export interface TextTarget {
 }
 
 const LEADING_INDEX = /^\s*(?:第\s*)?\d+\s*[、.．)）]\s*/;
+/** 题干内容相似度兜底阈值（换题/解码差异时仍定位到同一道题） */
+const STEM_MATCH_THRESHOLD = 0.82;
 const LEADING_TYPE_TAG =
   /^\s*[【\[(（]\s*(?:单项选择|多项选择|不定项选择|单选|多选|判断|填空|简答|论述|名词解释)题?\s*[】\])）]\s*/;
 
@@ -388,7 +390,7 @@ export function collectQuestions(doc: Document, frameId = "top"): Question[] {
   return collectQuestionEntries(doc, frameId).map((entry) => entry.question);
 }
 
-/** 填答时重新定位题目容器：优先 id，其次题干归一化文本，最后 index */
+/** 填答时重新定位题目容器：id → 题干内容 → 题干相似 → index 兜底 */
 export function findQuestionEntry(
   doc: Document,
   frameId: string,
@@ -402,6 +404,17 @@ export function findQuestionEntry(
   if (targetStem) {
     const byStem = entries.find((entry) => normalizeText(entry.question.stem) === targetStem);
     if (byStem) return byStem;
+    // 换题/反爬解码差异会让题干略有出入；只按 index 兜底容易把答案填到别的题上
+    let best: QuestionEntry | null = null;
+    let bestScore = 0;
+    for (const entry of entries) {
+      const score = textSimilarity(question.stem, entry.question.stem);
+      if (score > bestScore) {
+        bestScore = score;
+        best = entry;
+      }
+    }
+    if (best && bestScore >= STEM_MATCH_THRESHOLD) return best;
   }
   return entries[question.index] ?? null;
 }

@@ -13,16 +13,19 @@
 import type { AnswerValue, FillResult, Question } from "../../core/types";
 import type { FillOptions, PageContext } from "../types";
 import { logger } from "../../core/logger";
+import { t } from "../../core/i18n";
 import { jitter, sleep } from "../../utils/async";
 import { clickElement, clickInputLabel, setNativeValue, textOf } from "../../utils/dom";
 import { formatAnswer, splitFillValues, textSimilarity } from "../../utils/text";
 import {
+  collectQuestionEntries,
   findBlankInputs,
   findQuestionEntry,
   findTextTarget,
   type DomOption,
   type QuestionEntry,
 } from "./question";
+import { EXAM_FACE_MONITOR_PATTERN, EXAM_PREVIEW_PATTERN } from "./selectors";
 
 const DEFAULT_DELAY: [number, number] = [120, 320];
 const MAX_RETRIES = 2;
@@ -31,6 +34,53 @@ const TEXT_MATCH_THRESHOLD = 0.72;
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function currentUrl(ctx: PageContext): string {
+  try {
+    return ctx.win.location?.href ?? ctx.doc.URL ?? "";
+  } catch {
+    return ctx.doc.URL ?? "";
+  }
+}
+
+/**
+ * 只读/预览类页面守卫。
+ * 学习通考试存在「人脸监考容器页」和「整卷预览只读页」：这类页面没有可交互控件，
+ * 点选项容器很容易触发「试卷预览」跳转。这里宁可不填，也不误点。
+ */
+function readOnlyReason(ctx: PageContext): string | null {
+  try {
+    const path = ctx.url?.pathname ?? ctx.win.location?.pathname ?? "";
+    if (EXAM_FACE_MONITOR_PATTERN.test(path)) return t("fill.faceMonitorPage");
+    const entries = collectQuestionEntries(ctx.doc, ctx.frameId);
+    if (entries.length === 0) return null;
+    const interactive = Array.from(
+      ctx.doc.querySelectorAll<HTMLElement>(
+        "input[type='radio'], input[type='checkbox'], input[type='text'], textarea, [contenteditable='true']",
+      ),
+    ).filter((element) => !(element as HTMLInputElement).disabled);
+    if (interactive.length > 0) return null;
+    const looksLikePreview =
+      EXAM_PREVIEW_PATTERN.test(path) || /预览|查看试卷|答卷|答案查看/.test(ctx.doc.title ?? "");
+    return looksLikePreview ? t("fill.readOnlyPage") : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 文本型选项的安全点击：带链接的选项行直接跳过。
+ * 学习通整卷预览页会把选项渲染成 <a href>，点整行会触发导航跳到试卷预览；
+ * 这里同时检查祖先与内部链接，宁可跳过也不误点。
+ */
+function clickOptionElement(element: HTMLElement): boolean {
+  try {
+    if (element.closest("a[href]") || element.querySelector("a[href]")) return false;
+  } catch {
+    return false;
+  }
+  return clickElement(element);
 }
 
 function sameKeySet(left: string[], right: string[]): boolean {
@@ -56,21 +106,21 @@ async function setOptionChecked(
   option: DomOption,
   checked: boolean,
   delay: readonly [number, number],
-): Promise<void> {
+): Promise<boolean> {
   const input = option.input;
   if (!input) {
-    if (checked) {
-      clickElement(option.element);
-      await pause(delay);
-    }
-    return;
+    if (!checked) return true;
+    const ok = clickOptionElement(option.element);
+    await pause(delay);
+    return ok;
   }
-  if (input.checked === checked) return;
+  if (input.checked === checked) return true;
 
   clickInputLabel(input, option.element);
   if (input.checked !== checked) clickElement(input);
-  if (input.checked !== checked) clickElement(option.element);
+  if (input.checked !== checked) clickOptionElement(option.element);
   await pause(delay);
+  return input.checked === checked;
 }
 
 function optionKeyFromText(option: DomOption): string {
@@ -153,8 +203,11 @@ async function applyChoice(
     };
   }
 
+  const failed: string[] = [];
   for (const target of targets) {
-    await setOptionChecked(target, true, delay);
+    if (!(await setOptionChecked(target, true, delay))) {
+      failed.push(target.key);
+    }
   }
 
   if (entry.question.type === "multiple") {
@@ -162,6 +215,16 @@ async function applyChoice(
       if (targets.includes(option) || !option.input) continue;
       if (option.input.checked) await setOptionChecked(option, false, delay);
     }
+  }
+
+  if (failed.length > 0) {
+    return {
+      questionId,
+      ok: false,
+      expected,
+      actual: (readCheckedKeys(entry) ?? []).join(""),
+      message: `${t("fill.optionNotClickable")}：${failed.join("、")}`,
+    };
   }
 
   const checkedKeys = readCheckedKeys(entry);
@@ -440,7 +503,16 @@ export async function fillAnswer(
   const expected = formatAnswer(answer);
   let last: FillResult = { questionId: question.id, ok: false, expected, message: "未执行" };
 
+  // 只读预览/人脸监考容器页不填答：这些页面的点击会触发整卷预览跳转
+  if (!dryRun) {
+    const blocked = readOnlyReason(ctx);
+    if (blocked) {
+      return { questionId: question.id, ok: false, expected, message: blocked };
+    }
+  }
+
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+    const beforeUrl = currentUrl(ctx);
     try {
       const entry = findQuestionEntry(ctx.doc, ctx.frameId, question);
       if (!entry) {
@@ -462,6 +534,15 @@ export async function fillAnswer(
       };
     }
 
+    if (currentUrl(ctx) !== beforeUrl) {
+      logger.warn("fill", "填答过程中页面发生跳转，已停止后续填答", { questionId: question.id });
+      return {
+        questionId: question.id,
+        ok: false,
+        expected,
+        message: t("fill.pageNavigated"),
+      };
+    }
     if (last.ok || dryRun) return last;
     if (attempt < MAX_RETRIES) await pause(delay);
   }

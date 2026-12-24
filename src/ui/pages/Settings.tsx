@@ -81,7 +81,6 @@ export function SettingsPage({ controller, state }: PageProps) {
   return (
     <div class="sh-stack">
       <div class="sh-settings-toolbar">
-        <span class="sh-small sh-faint">{t("settings.expandHint")}</span>
         <Button
           size="sm"
           variant="ghost"
@@ -203,12 +202,6 @@ export function SettingsPage({ controller, state }: PageProps) {
             {t("settings.reset")}
           </Button>
         </div>
-        <div class="sh-hint" style="margin-top:8px">
-          {t("settings.dataNote", {
-            key: settings.ai.apiKey ? mask(settings.ai.apiKey) : t("settings.keyUnset"),
-            count: state.bank.total,
-          })}
-        </div>
       </CollapsibleCard>
 
       <CollapsibleCard
@@ -238,7 +231,6 @@ export function SettingsPage({ controller, state }: PageProps) {
           >
             {t("settings.copyDiagnostics")}
           </Button>
-          <span class="sh-small sh-faint">{t("settings.diagnosticsHint")}</span>
         </div>
       </CollapsibleCard>
 
@@ -277,9 +269,6 @@ export function SettingsPage({ controller, state }: PageProps) {
               <Icon name="external" size={12} />
             </a>
           </div>
-          <div class="sh-hint" style="margin-top:4px">
-            {t("about.note")}
-          </div>
         </div>
       </CollapsibleCard>
 
@@ -311,7 +300,3 @@ export function SettingsPage({ controller, state }: PageProps) {
   );
 }
 
-function mask(key: string): string {
-  if (key.length <= 8) return "••••";
-  return `${key.slice(0, 3)}••••${key.slice(-4)}`;
-}

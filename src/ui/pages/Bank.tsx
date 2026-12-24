@@ -156,9 +156,6 @@ export function BankPage({ controller, state }: PageProps) {
               {importing ? t("bank.importing") : t("bank.dropHint")}
             </span>
           </div>
-          <div class="sh-hint" style="margin-top:5px">
-            {t("bank.csvHint")}
-          </div>
         </div>
         {importResult ? (
           <div class="sh-hint" style="margin-top:8px;color:var(--sh-text)">
@@ -279,9 +276,6 @@ export function BankPage({ controller, state }: PageProps) {
         />
       ) : null}
 
-      <div class="sh-hint" style="text-align:center;padding:2px 0 6px">
-        {t("bank.footer")}
-      </div>
     </div>
   );
 }
