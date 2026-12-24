@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { JSDOM } from "jsdom";
 import { detectVerificationChallenge } from "../../src/platform/chaoxing/verification";
 
 function page(html: string, title = "学习通"): Document {
@@ -63,10 +62,12 @@ describe("detectVerificationChallenge", () => {
   });
 
   it("人脸监考版考试容器页直接暂停自动流程", () => {
-    const dom = new JSDOM(`<div class="TiMu">题目</div>`, {
-      url: "https://mooc1.xuexitong.com/exam-ans/mooc2/exam/webmonitor",
+    const doc = page(`<div class="TiMu">题目</div>`);
+    Object.defineProperty(doc, "URL", {
+      configurable: true,
+      value: "https://mooc1.xuexitong.com/exam-ans/mooc2/exam/webmonitor",
     });
-    const result = detectVerificationChallenge(dom.window.document);
+    const result = detectVerificationChallenge(doc);
     expect(result.detected).toBe(true);
     expect(result.reason).toBe("face-exam");
     expect(result.message).toContain("人脸");

@@ -153,11 +153,8 @@ export function toBankEntry(
 ): BankEntry | null {
   if (!result.answer) return null;
   const optionTexts = question.options.map((option) => `${option.key}. ${option.text}`);
-  const hash = questionHash(
-    question.type,
-    question.stem,
-    question.options.map((option) => option.text),
-  );
+  // 只按题型 + 题干内容建哈希：选项可能被乱序/改写，不参与身份判定
+  const hash = questionHash(question.type, question.stem);
   const isChoice = question.type === "single" || question.type === "multiple";
   return {
     id: `bank-${hash}`,
@@ -214,7 +211,7 @@ export async function solveQuestions(
   };
 
   const minConfidence = clamp(Number(settings.solving?.minConfidence ?? 0.6), 0, 1);
-  const fuzzyThreshold = clamp(Number(settings.bank?.fuzzyThreshold ?? 0.86), 0, 1);
+  const fuzzyThreshold = clamp(Number(settings.bank?.fuzzyThreshold ?? 0.78), 0, 1);
   const remoteConfig = settings.bank?.remote;
   const remoteEnabled = Boolean(remoteConfig?.enabled);
   const aiEnabled = Boolean(settings.ai?.enabled);

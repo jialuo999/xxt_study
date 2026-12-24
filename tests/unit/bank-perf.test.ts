@@ -7,22 +7,19 @@ import { makeChoiceQuestion } from "./fixtures";
 const ENTRY_COUNT = 10000;
 
 function buildEntries(count: number): string {
-  const rows: Array<Record<string, unknown>> = [];
+  const lines = ["type,question,options,answer,source"];
   for (let index = 0; index < count; index++) {
-    rows.push({
-      type: "single",
-      question: `第${index}题：关于知识点${index}的基本原理，下列说法中正确的是（　）`,
-      options: [
-        `A. 知识点${index}的原理说明甲`,
-        `B. 知识点${index}的原理说明乙`,
-        `C. 知识点${index}的原理说明丙`,
-        `D. 知识点${index}的原理说明丁`,
-      ],
-      answer: "A",
-      source: "perf",
-    });
+    lines.push(
+      [
+        "single",
+        `"第${index}题：关于知识点${index}的基本原理，下列说法中正确的是（　）"`,
+        `"A. 知识点${index}的原理说明甲||B. 知识点${index}的原理说明乙||C. 知识点${index}的原理说明丙||D. 知识点${index}的原理说明丁"`,
+        "A",
+        "perf",
+      ].join(","),
+    );
   }
-  return JSON.stringify(rows);
+  return lines.join("\n");
 }
 
 function median(values: number[]): number {
@@ -37,9 +34,9 @@ describe("1 万条题库性能", () => {
   beforeAll(async () => {
     replaceSettings(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS);
     resetBankForTests();
-    const json = buildEntries(ENTRY_COUNT);
+    const csv = buildEntries(ENTRY_COUNT);
     const startedAt = performance.now();
-    const result = await importBankText(json, "json", "perf.json");
+    const result = await importBankText(csv, "csv", "perf.csv");
     importMs = performance.now() - startedAt;
     expect(result.added).toBe(ENTRY_COUNT);
     // 预热内存索引（懒加载）

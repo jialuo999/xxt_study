@@ -182,7 +182,8 @@ export const DEFAULT_SETTINGS: Settings = {
     maxBatch: 6,
   },
   bank: {
-    fuzzyThreshold: 0.86,
+    // 纯题干内容相似度（不再有选项加权），阈值相应下调
+    fuzzyThreshold: 0.78,
     maxEntries: 50000,
     cacheTtlDays: 30,
     remote: {

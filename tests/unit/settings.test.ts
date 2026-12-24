@@ -18,7 +18,7 @@ describe("settings-store", () => {
     expect(settings.solving.mode).toBe("review");
     expect(settings.solving.allowExam).toBe(false);
     expect(settings.ai.baseUrl).toContain("deepseek");
-    expect(getSettings().bank.fuzzyThreshold).toBe(0.86);
+    expect(getSettings().bank.fuzzyThreshold).toBe(0.78);
     expect(settings.video.defaultMuted).toBe(true);
     expect(settings.video.playbackRate).toBe(1);
   });

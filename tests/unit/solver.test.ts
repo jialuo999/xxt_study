@@ -165,7 +165,7 @@ describe("solveQuestions 流水线", () => {
     expect(byId.get("q3")).toMatchObject({
       source: "bank-fuzzy",
       status: "solved",
-      confidence: fuzzyConfidence(0.95, 0.86),
+      confidence: fuzzyConfidence(0.95, 0.78),
       answer: { kind: "choice", keys: ["A", "B"] },
     });
     expect(byId.get("q4")).toMatchObject({

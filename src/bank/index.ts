@@ -21,7 +21,6 @@ import type {
   SolveSource,
 } from "../core/types";
 import {
-  normalizeOption,
   normalizeText,
   questionHash,
 } from "../utils/text";
@@ -123,7 +122,6 @@ interface IndexItem {
   normStem: string;
   grams2: Map<string, number>;
   grams3: Map<string, number>;
-  normOptions: Set<string>;
 }
 
 interface BankMemoryIndex {
@@ -190,9 +188,6 @@ function buildIndexItem(entry: BankEntry): IndexItem {
     normStem,
     grams2: ngrams(normStem, 2),
     grams3: ngrams(normStem, 3),
-    normOptions: new Set(
-      (entry.options ?? []).map((option) => normalizeOption(option)).filter(Boolean),
-    ),
   };
 }
 
@@ -253,9 +248,6 @@ function upsertIndexEntry(entry: BankEntry): void {
     existingItem.normStem = normalizeText(entry.stem);
     existingItem.grams2 = ngrams(existingItem.normStem, 2);
     existingItem.grams3 = ngrams(existingItem.normStem, 3);
-    existingItem.normOptions = new Set(
-      (entry.options ?? []).map((option) => normalizeOption(option)).filter(Boolean),
-    );
     indexCache.byId.set(entry.id, entry);
     if (oldHash !== entry.hash) indexCache.byHash.delete(oldHash);
     indexCache.byHash.set(entry.hash, entry);
@@ -326,7 +318,7 @@ export async function getBankStats(): Promise<BankStats> {
 
 /** 把解析行转换为题库条目（内部使用） */
 function rowToEntry(row: ParsedBankRow, source: string): BankEntry {
-  const hash = questionHash(row.type, row.stem, row.options);
+  const hash = questionHash(row.type, row.stem);
   return {
     id: `bank-${hash}`,
     hash,
@@ -349,7 +341,7 @@ function sameAnswer(a: AnswerValue, b: AnswerValue): boolean {
 
 /**
  * 导入题库文本（UI 读取 File 后调用）。
- * 支持 JSON / CSV / TSV / TXT；按 id + hash 去重，超过 maxEntries 时裁剪最旧条目。
+ * 只支持 CSV；按题干内容 hash 去重，超过 maxEntries 时裁剪最旧条目。
  */
 export async function importBankText(
   text: string,
@@ -382,7 +374,7 @@ export async function importBankText(
       skipped++;
       continue;
     }
-    const hash = questionHash(row.type, row.stem, row.options);
+    const hash = questionHash(row.type, row.stem);
     const existingEntry = byHash.get(hash);
     if (existingEntry) {
       const nextAnswer = cloneAnswer(row.answer);
@@ -451,46 +443,35 @@ export async function importBankText(
   return result;
 }
 
-/** 根据文件名推断导入格式 */
-export function detectBankFormat(filename: string): BankTextFormat {
-  const lower = String(filename ?? "").toLowerCase();
-  // 只把真正的 JSON 当 json：.jsonl（逐行 JSON）当前解析器不支持，按 txt 处理
-  if (lower.endsWith(".json")) return "json";
-  if (lower.endsWith(".tsv") || lower.endsWith(".tab")) return "tsv";
-  if (lower.endsWith(".csv")) return "csv";
-  return "txt";
+/** 题库唯一支持的导入格式 */
+export function detectBankFormat(_filename: string): BankTextFormat {
+  return "csv";
+}
+
+/** 文件是否可导入（只接受 .csv，Excel 请先另存为 CSV UTF-8） */
+export function isBankFileSupported(filename: string): boolean {
+  return String(filename ?? "").toLowerCase().endsWith(".csv");
 }
 
 /* ------------------------------------------------------------------ */
 /* 检索                                                                */
 /* ------------------------------------------------------------------ */
 
-/** 题目稳定哈希（与 toBankEntry 保持一致） */
+/** 题目稳定哈希：只取题型 + 题干内容（选项乱序/改写不影响匹配） */
 export function bankQuestionHash(question: Question): string {
-  return questionHash(
-    question.type,
-    question.stem,
-    question.options.map((option) => option.text),
-  );
+  return questionHash(question.type, question.stem);
 }
 
-function isChoiceLike(type: QuestionType): boolean {
-  return type === "single" || type === "multiple" || type === "unknown";
-}
+/**
+ * 题库检索：先按题干内容精确哈希（score=0.99），再按题干内容相似度模糊匹配。
+ * 不参与选项匹配：平台会乱序/改写选项，用选项算相似度会直接漏掉同一道题。
+ */
 
 function typesCompatible(queryType: QuestionType, entryType: QuestionType): boolean {
   if (queryType === entryType) return true;
   const choiceTypes = new Set<QuestionType>(["single", "multiple"]);
   if (choiceTypes.has(queryType) && choiceTypes.has(entryType)) return true;
   return queryType === "unknown" || entryType === "unknown";
-}
-
-function optionSetJaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 || b.size === 0) return 0;
-  let intersection = 0;
-  for (const item of a) if (b.has(item)) intersection++;
-  const union = a.size + b.size - intersection;
-  return union === 0 ? 0 : intersection / union;
 }
 
 export interface SearchBankOptions {
@@ -501,8 +482,8 @@ export interface SearchBankOptions {
 }
 
 /**
- * 题库检索：先精确（questionHash，score=0.99），再模糊。
- * 模糊分 = 0.75 * 题干相似度 + 0.25 * 选项集合相似度（选择题），否则只算题干。
+ * 题库检索：先按题干内容精确哈希（score=0.99），再按题干内容相似度模糊匹配。
+ * 不参与选项匹配：平台会乱序/改写选项，用选项算相似度会直接漏掉同一道题。
  */
 export async function searchBank(
   question: Question,
@@ -526,17 +507,13 @@ export async function searchBank(
   if (!queryNorm) return null;
   const queryGrams2 = ngrams(queryNorm, 2);
   const queryGrams3 = ngrams(queryNorm, 3);
-  const queryOptions = new Set(
-    question.options.map((option) => normalizeOption(option.text)).filter(Boolean),
-  );
-  const queryChoiceLike = isChoiceLike(question.type) && queryOptions.size > 0;
 
   let bestItem: IndexItem | null = null;
   let bestScore = 0;
 
   for (const item of index.items) {
     if (!typesCompatible(question.type, item.entry.type)) continue;
-    const textScore = preparedTextSimilarity(
+    const score = preparedTextSimilarity(
       queryNorm,
       queryGrams2,
       queryGrams3,
@@ -544,10 +521,6 @@ export async function searchBank(
       item.grams2,
       item.grams3,
     );
-    let score = textScore;
-    if (queryChoiceLike && isChoiceLike(item.entry.type) && item.normOptions.size > 0) {
-      score = 0.75 * textScore + 0.25 * optionSetJaccard(queryOptions, item.normOptions);
-    }
     if (score > bestScore) {
       bestScore = score;
       bestItem = item;
@@ -620,40 +593,26 @@ function csvEscape(value: string): string {
   return text;
 }
 
-/** 导出题库：json（可再次导入）或 csv */
-export async function exportBank(format: "json" | "csv" = "json"): Promise<string> {
+/** 导出题库为 CSV（与导入格式一致，可直接再次导入） */
+export async function exportBank(): Promise<string> {
   const store = await getBankStore();
   const entries = (await store.getAllEntries()).sort((a, b) => b.updatedAt - a.updatedAt);
-
-  if (format === "csv") {
-    const header = ["type", "question", "options", "answer", "source"];
-    const lines = [header.join(",")];
-    for (const entry of entries) {
-      lines.push(
-        [
-          entry.type,
-          entry.stem,
-          (entry.options ?? []).join("\n"),
-          formatAnswerText(entry.answer),
-          entry.source,
-        ]
-          .map((cell) => csvEscape(cell))
-          .join(","),
-      );
-    }
-    return lines.join("\n");
+  const header = ["type", "question", "options", "answer", "source"];
+  const lines = [header.join(",")];
+  for (const entry of entries) {
+    lines.push(
+      [
+        entry.type,
+        entry.stem,
+        (entry.options ?? []).join("\n"),
+        formatAnswerText(entry.answer),
+        entry.source,
+      ]
+        .map((cell) => csvEscape(cell))
+        .join(","),
+    );
   }
-
-  const payload = entries.map((entry) => ({
-    type: entry.type,
-    question: entry.stem,
-    options: entry.options ?? [],
-    answer: entry.answer,
-    source: entry.source,
-    updatedAt: entry.updatedAt,
-    hash: entry.hash,
-  }));
-  return JSON.stringify(payload, null, 2);
+  return lines.join("\n");
 }
 
 /* ------------------------------------------------------------------ */

@@ -1,5 +1,5 @@
 /**
- * 题库文本解析：JSON / CSV / TSV / TXT → 规范化行。
+ * 题库文本解析：仅支持 CSV → 规范化行。
  *
  * 不读写文件：UI 读取 File 后把文本交给这里。
  * 列名兼容英文（type/question/stem/options/answer/source）与中文表头
@@ -10,7 +10,8 @@ import type { AnswerValue, QuestionType } from "../core/types";
 import { normalizeText, stripHtml } from "../utils/text";
 import { answerFromUnknown, type AnswerParseContext } from "./answer";
 
-export type BankTextFormat = "json" | "csv" | "tsv" | "txt";
+/** 题库只接受一种格式：CSV（Excel 另存为 CSV UTF-8 即可） */
+export type BankTextFormat = "csv";
 
 export interface ParsedBankRow {
   type: QuestionType;
@@ -36,10 +37,6 @@ function stripBom(text: string): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /* ------------------------------------------------------------------ */
@@ -200,56 +197,10 @@ function toOptions(value: unknown): string[] {
 }
 
 /* ------------------------------------------------------------------ */
-/* JSON                                                                */
+/* CSV                                                                 */
 /* ------------------------------------------------------------------ */
 
-const FIELD_ALIASES: Record<string, string[]> = {
-  type: ["type", "questiontype", "qtype", "题型", "类型", "题目类型"],
-  stem: ["question", "stem", "title", "content", "题目", "题干", "问题", "标题"],
-  options: ["options", "option", "choices", "choice", "选项", "备选项", "选择项"],
-  answer: ["answer", "answers", "correctanswer", "正确答案", "答案", "参考答案", "标准答案"],
-  source: ["source", "from", "来源", "出处"],
-  blankCount: ["blankcount", "blanks", "blank", "空数", "填空数"],
-};
-
-function pickField(object: Record<string, unknown>, aliases: string[]): unknown {
-  const lowerMap = new Map<string, unknown>();
-  for (const [key, value] of Object.entries(object)) {
-    lowerMap.set(key.toLowerCase().replace(/[\s_-]/g, ""), value);
-  }
-  for (const alias of aliases) {
-    const value = lowerMap.get(alias.toLowerCase().replace(/[\s_-]/g, ""));
-    if (value !== undefined && value !== null && value !== "") return value;
-  }
-  return undefined;
-}
-
-function pickItems(data: unknown): unknown[] {
-  if (Array.isArray(data)) return data;
-  if (!isRecord(data)) return [];
-  for (const key of ["questions", "entries", "data", "list", "items", "results"]) {
-    const value = data[key];
-    if (Array.isArray(value)) return value;
-    if (isRecord(value)) {
-      const nested = pickItems(value);
-      if (nested.length) return nested;
-    }
-  }
-  // 形如 { "q1": {...}, "q2": {...} }
-  const values = Object.values(data);
-  if (
-    values.length > 0 &&
-    values.every(isRecord) &&
-    values.some(
-      (value) =>
-        "stem" in value || "question" in value || "题目" in value || "题干" in value,
-    )
-  ) {
-    return values;
-  }
-  return [];
-}
-
+/** 由各列取值组装一条题库行（题干内容匹配，选项只用于填答兜底） */
 function rowFromFields(fields: {
   typeRaw?: unknown;
   stem: unknown;
@@ -276,53 +227,6 @@ function rowFromFields(fields: {
   const source = String(fields.source ?? "").trim();
   return { type, stem, options, answer, source };
 }
-
-function parseJsonRows(text: string): ParsedBankText {
-  const errors: string[] = [];
-  let data: unknown;
-  try {
-    data = JSON.parse(stripBom(text));
-  } catch (error) {
-    return {
-      rows: [],
-      total: 0,
-      skipped: 1,
-      errors: [`JSON 解析失败：${errorMessage(error).slice(0, 160)}`],
-    };
-  }
-  const items = pickItems(data);
-  const rows: ParsedBankRow[] = [];
-  let skipped = 0;
-
-  for (const item of items) {
-    if (!isRecord(item)) {
-      skipped++;
-      if (errors.length < 20) errors.push("JSON 条目不是对象");
-      continue;
-    }
-    const fields = {
-      typeRaw: pickField(item, FIELD_ALIASES.type),
-      stem: pickField(item, FIELD_ALIASES.stem),
-      options: pickField(item, FIELD_ALIASES.options),
-      answer: pickField(item, FIELD_ALIASES.answer),
-      source: pickField(item, FIELD_ALIASES.source),
-      blankCount: pickField(item, FIELD_ALIASES.blankCount),
-    };
-    const result = rowFromFields(fields);
-    if ("error" in result) {
-      skipped++;
-      if (errors.length < 20) errors.push(result.error);
-      continue;
-    }
-    rows.push(result);
-  }
-
-  return { rows, total: items.length, skipped, errors };
-}
-
-/* ------------------------------------------------------------------ */
-/* CSV / TSV                                                           */
-/* ------------------------------------------------------------------ */
 
 function normalizeLineEndings(text: string): string {
   return stripBom(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
@@ -475,73 +379,14 @@ function parseCsvRows(text: string, delimiter: string): ParsedBankText {
   return { rows, total: dataRows.length, skipped, errors };
 }
 
-/* ------------------------------------------------------------------ */
-/* TXT                                                                 */
-/* ------------------------------------------------------------------ */
-
-function parseTxtRows(text: string): ParsedBankText {
-  const lines = normalizeLineEndings(text).split("\n");
-  const rows: ParsedBankRow[] = [];
-  const errors: string[] = [];
-  let total = 0;
-  let skipped = 0;
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("#") || line.startsWith("//")) continue;
-    total++;
-    let stem = "";
-    let answerRaw = "";
-    const doubleEquals = line.lastIndexOf("==");
-    if (doubleEquals > 0) {
-      stem = line.slice(0, doubleEquals).trim();
-      answerRaw = line.slice(doubleEquals + 2).trim();
-    } else {
-      const tabIndex = line.indexOf("\t");
-      if (tabIndex > 0) {
-        stem = line.slice(0, tabIndex).trim();
-        answerRaw = line.slice(tabIndex + 1).trim();
-      }
-    }
-    if (!stem || !answerRaw) {
-      skipped++;
-      if (errors.length < 20) errors.push(`TXT 行格式无法识别：${line.slice(0, 40)}`);
-      continue;
-    }
-    const result = rowFromFields({ stem, options: undefined, answer: answerRaw });
-    if ("error" in result) {
-      skipped++;
-      if (errors.length < 20) errors.push(result.error);
-      continue;
-    }
-    rows.push(result);
-  }
-  return { rows, total, skipped, errors };
-}
-
-/* ------------------------------------------------------------------ */
-/* 入口                                                                */
-/* ------------------------------------------------------------------ */
-
-/** 按格式解析题库文本 */
+/** 解析题库文本（只支持 CSV） */
 export function parseBankText(
   text: string,
-  format: BankTextFormat,
+  _format: BankTextFormat = "csv",
   _filename?: string,
 ): ParsedBankText {
   const source = typeof text === "string" ? text : String(text ?? "");
-  switch (format) {
-    case "json":
-      return parseJsonRows(source);
-    case "csv":
-      return parseCsvRows(source, ",");
-    case "tsv":
-      return parseCsvRows(source, "\t");
-    case "txt":
-      return parseTxtRows(source);
-    default:
-      return { rows: [], total: 0, skipped: 0, errors: [`不支持的导入格式：${String(format)}`] };
-  }
+  return parseCsvRows(source, ",");
 }
 
 /** 供 UI 展示的行摘要（题干截断），避免 UI 再依赖 normalizeText */

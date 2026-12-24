@@ -79,14 +79,15 @@ export function hashString(text: string): string {
   return fnv1a(text, 0x811c9dc5) + fnv1a(text, 0x9e3779b9);
 }
 
-/** 题目的稳定哈希：题型 + 归一化题干 + 排序后的选项 */
-export function questionHash(type: string, stem: string, options: string[] = []): string {
-  const optionPart = options
-    .map((option) => normalizeOption(option))
-    .filter(Boolean)
-    .sort()
-    .join("|");
-  return hashString(`${type}#${normalizeText(stem)}#${optionPart}`);
+/**
+ * 题目的稳定哈希：题型 + 归一化题干（内容匹配）。
+ *
+ * 故意忽略 options：同一道题的选项可能被平台乱序、改写或省略，
+ * 只要题干内容一致就应命中同一条题库记录。选项只用于填答时的文本兜底，
+ * 不参与身份判定；缓存与题库条目共用本函数。
+ */
+export function questionHash(type: string, stem: string, _options: string[] = []): string {
+  return hashString(`${type}#${normalizeText(stem)}`);
 }
 
 function ngrams(text: string, size: number): Map<string, number> {

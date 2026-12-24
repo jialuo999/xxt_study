@@ -39,6 +39,7 @@ import {
   getBankStats,
   importBankText,
   detectBankFormat,
+  isBankFileSupported,
   clearBank,
   exportBank,
   searchBankByText,
@@ -648,9 +649,13 @@ export class HostController implements UiController {
 
   async importBankFile(file: File): Promise<ImportResultView> {
     try {
+      if (!isBankFileSupported(file.name)) {
+        const message = t("bank.unsupportedFormat");
+        this.toast("warn", message);
+        return { added: 0, skipped: 0, failed: 0, message };
+      }
       const text = await file.text();
-      const format = detectBankFormat(file.name);
-      const result = await importBankText(text, format, file.name);
+      const result = await importBankText(text, detectBankFormat(file.name), file.name);
       await this.syncBankStats();
       const view: ImportResultView = {
         added: result.added,
@@ -700,10 +705,10 @@ export class HostController implements UiController {
 
   async exportBank(): Promise<string> {
     try {
-      return await exportBank("json");
+      return await exportBank();
     } catch (error) {
       logger.error("bank", "导出题库失败", error);
-      return "[]";
+      return "";
     }
   }
 

@@ -70,8 +70,9 @@ export function BankPage({ controller, state }: PageProps) {
     try {
       const text = await controller.exportBank();
       downloadText(
-        `study-helper-bank-${new Date().toISOString().slice(0, 10)}.json`,
+        `study-helper-bank-${new Date().toISOString().slice(0, 10)}.csv`,
         text,
+        "text/csv",
       );
     } finally {
       setExporting(false);
@@ -145,7 +146,7 @@ export function BankPage({ controller, state }: PageProps) {
             ref={fileRef}
             class="sh-file"
             type="file"
-            accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/plain"
+            accept=".csv,text/csv"
             onClick={(event) => event.stopPropagation()}
             onChange={(event) => void handleFiles(event.currentTarget.files)}
           />

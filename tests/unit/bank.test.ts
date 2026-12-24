@@ -5,6 +5,7 @@ import {
   clearBank,
   clearCache,
   detectBankFormat,
+  isBankFileSupported,
   exportBank,
   getBankStats,
   getCachedSolve,
@@ -28,39 +29,17 @@ afterEach(async () => {
   await clearBank();
 });
 
-const JSON_SAMPLE = JSON.stringify([
-  {
-    type: "single",
-    question: "以下哪个选项是马克思主义哲学的核心？",
-    options: ["A. 辩证法", "B. 形而上学", "C. 不可知论", "D. 宿命论"],
-    answer: "A",
-    source: "单元测试",
-  },
-  {
-    type: "multiple",
-    question: "下列哪些属于唯物主义的基本形态？",
-    options: ["A. 古代朴素唯物主义", "B. 近代形而上学唯物主义", "C. 辩证唯物主义", "D. 客观唯心主义"],
-    answer: "ABC",
-    source: "单元测试",
-  },
-  {
-    type: "judge",
-    question: "实践是检验真理的唯一标准。",
-    answer: "对",
-    source: "单元测试",
-  },
-  {
-    type: "fill",
-    question: "商品的价值量由生产商品的____决定，并受____影响。",
-    options: [],
-    answer: "社会必要劳动时间|供求关系",
-    source: "单元测试",
-  },
-]);
+const CSV_SAMPLE = [
+  "type,question,options,answer,source",
+  'single,"以下哪个选项是马克思主义哲学的核心？","A. 辩证法||B. 形而上学||C. 不可知论||D. 宿命论",A,单元测试',
+  'multiple,"下列哪些属于唯物主义的基本形态？","A. 古代朴素唯物主义||B. 近代形而上学唯物主义||C. 辩证唯物主义||D. 客观唯心主义",ABC,单元测试',
+  "judge,实践是检验真理的唯一标准。,,对,单元测试",
+  'fill,"商品的价值量由生产商品的____决定，并受____影响。",,"社会必要劳动时间|供求关系",单元测试',
+].join("\n");
 
 describe("parseBankText", () => {
-  it("解析 JSON 数组并统一答案类型", () => {
-    const parsed = parseBankText(JSON_SAMPLE, "json");
+  it("解析 CSV 并统一答案类型", () => {
+    const parsed = parseBankText(CSV_SAMPLE, "csv");
     expect(parsed.total).toBe(4);
     expect(parsed.skipped).toBe(0);
     expect(parsed.rows[0]).toMatchObject({
@@ -75,25 +54,14 @@ describe("parseBankText", () => {
     });
   });
 
-  it("JSON 支持 {questions:[...]}、中文表头与 AnswerValue 对象", () => {
+  it("CSV 支持中文表头与选项合并列", () => {
     const parsed = parseBankText(
-      JSON.stringify({
-        questions: [
-          {
-            题型: "单选题",
-            题目: "中国的首都是哪里？",
-            选项: "A. 北京||B. 上海",
-            答案: { kind: "choice", keys: ["A"] },
-            来源: "中文",
-          },
-          {
-            题型: "判断题",
-            题干: "太阳从西边升起。",
-            答案: false,
-          },
-        ],
-      }),
-      "json",
+      [
+        "题型,题目,选项,答案,来源",
+        '单选题,"中国的首都是哪里？","A. 北京||B. 上海",A,中文',
+        "判断题,太阳从西边升起。,,错,中文",
+      ].join("\n"),
+      "csv",
     );
     expect(parsed.rows).toHaveLength(2);
     expect(parsed.rows[0].type).toBe("single");
@@ -144,28 +112,15 @@ describe("parseBankText", () => {
     expect(parsed.rows[0].options).toHaveLength(3);
   });
 
-  it("TSV 使用制表符分隔", () => {
-    const parsed = parseBankText("题目\t答案\n以下哪个正确\tB", "tsv");
-    expect(parsed.rows[0].answer).toMatchObject({ kind: "choice", keys: ["B"] });
-  });
-
-  it("TXT 支持 == 与制表符两种分隔，并统计跳过行", () => {
-    const parsed = parseBankText("题目一==A\n题目二\t对\n无法解析的一行", "txt");
-    expect(parsed.total).toBe(3);
-    expect(parsed.rows).toHaveLength(2);
-    expect(parsed.skipped).toBe(1);
-    expect(parsed.rows[0].type).toBe("single");
-    expect(parsed.rows[1].type).toBe("judge");
-  });
-
   it("无法解析答案的行被跳过并记录错误", () => {
     const parsed = parseBankText(
-      JSON.stringify([
-        { type: "single", question: "正常题目", options: ["A. 甲", "B. 乙"], answer: "A" },
-        { type: "single", question: "坏题目", options: ["A. 甲", "B. 乙"], answer: "丙丁" },
-        { question: "", answer: "A" },
-      ]),
-      "json",
+      [
+        "type,question,options,answer",
+        "single,正常题目,A. 甲||B. 乙,A",
+        "single,坏题目,A. 甲||B. 乙,丙丁",
+        "single,,,A",
+      ].join("\n"),
+      "csv",
     );
     expect(parsed.rows).toHaveLength(1);
     expect(parsed.skipped).toBe(2);
@@ -173,16 +128,15 @@ describe("parseBankText", () => {
   });
 });
 
-describe("detectBankFormat", () => {
-  it("按扩展名推断格式，.jsonl 不再被当作 json", () => {
-    expect(detectBankFormat("bank.json")).toBe("json");
-    expect(detectBankFormat("BANK.JSON")).toBe("json");
-    expect(detectBankFormat("bank.jsonl")).toBe("txt");
+describe("题库格式", () => {
+  it("只提供 CSV 一种格式，非 .csv 文件被拒绝", () => {
     expect(detectBankFormat("bank.csv")).toBe("csv");
-    expect(detectBankFormat("bank.tsv")).toBe("tsv");
-    expect(detectBankFormat("bank.tab")).toBe("tsv");
-    expect(detectBankFormat("bank.txt")).toBe("txt");
-    expect(detectBankFormat("noext")).toBe("txt");
+    expect(detectBankFormat("bank.json")).toBe("csv");
+    expect(isBankFileSupported("BANK.CSV")).toBe(true);
+    expect(isBankFileSupported("bank.json")).toBe(false);
+    expect(isBankFileSupported("bank.tsv")).toBe(false);
+    expect(isBankFileSupported("bank.txt")).toBe(false);
+    expect(isBankFileSupported("noext")).toBe(false);
   });
 });
 
@@ -195,7 +149,7 @@ describe("题库导入与统计", () => {
   });
 
   it("导入 JSON 后统计正确", async () => {
-    const result = await importBankText(JSON_SAMPLE, "json", "sample.json");
+    const result = await importBankText(CSV_SAMPLE, "csv", "sample.json");
     expect(result.ok).toBe(true);
     expect(result.added).toBe(4);
     expect(result.failed).toBe(0);
@@ -213,32 +167,19 @@ describe("题库导入与统计", () => {
   });
 
   it("重复导入按 hash 去重", async () => {
-    await importBankText(JSON_SAMPLE, "json");
-    const second = await importBankText(JSON_SAMPLE, "json");
+    await importBankText(CSV_SAMPLE, "csv");
+    const second = await importBankText(CSV_SAMPLE, "csv");
     expect(second.added).toBe(0);
     expect(second.duplicates).toBe(4);
     expect(second.totalEntries).toBe(4);
   });
 
   it("相同题目答案变化时更新条目", async () => {
-    const first = JSON.stringify([
-      {
-        type: "single",
-        question: "同一道题",
-        options: ["A. 甲", "B. 乙"],
-        answer: "A",
-      },
-    ]);
-    const second = JSON.stringify([
-      {
-        type: "single",
-        question: "同一道题",
-        options: ["A. 甲", "B. 乙"],
-        answer: "B",
-      },
-    ]);
-    await importBankText(first, "json");
-    const result = await importBankText(second, "json");
+    const header = "type,question,options,answer";
+    const first = `${header}\nsingle,同一道题,A. 甲||B. 乙,A`;
+    const second = `${header}\nsingle,同一道题,A. 甲||B. 乙,B`;
+    await importBankText(first, "csv");
+    const result = await importBankText(second, "csv");
     expect(result.added).toBe(0);
     expect(result.updated).toBe(1);
     expect(result.duplicates).toBe(0);
@@ -251,39 +192,36 @@ describe("题库导入与统计", () => {
 
   it("超过 maxEntries 时裁剪最旧条目", async () => {
     replaceSettings(makeSettings((settings) => (settings.bank.maxEntries = 2)));
-    const rows = [1, 2, 3].map((index) => ({
-      type: "single",
-      question: `题目${index}`,
-      options: ["A. 甲", "B. 乙"],
-      answer: "A",
-    }));
-    const result = await importBankText(JSON.stringify(rows), "json");
+    const csv = [
+      "type,question,options,answer",
+      ...[1, 2, 3].map((index) => `single,题目${index},A. 甲||B. 乙,A`),
+    ].join("\n");
+    const result = await importBankText(csv, "csv");
     expect(result.pruned).toBeGreaterThan(0);
     const stats = await getBankStats();
     expect(stats.total).toBe(2);
   });
 
-  it("导出 JSON 后可再次导入", async () => {
-    await importBankText(JSON_SAMPLE, "json");
-    const exported = await exportBank("json");
-    const parsed = JSON.parse(exported) as unknown[];
-    expect(parsed).toHaveLength(4);
+  it("导出 CSV 后可再次导入", async () => {
+    await importBankText(CSV_SAMPLE, "csv");
+    const exported = await exportBank();
+    expect(exported.split("\n")[0]).toBe("type,question,options,answer,source");
 
     await clearBank();
-    const reimport = await importBankText(exported, "json");
+    const reimport = await importBankText(exported, "csv");
     expect(reimport.added).toBe(4);
     expect(reimport.failed).toBe(0);
   });
 
   it("导出 CSV 包含表头与答案文本", async () => {
-    await importBankText(JSON_SAMPLE, "json");
-    const csv = await exportBank("csv");
+    await importBankText(CSV_SAMPLE, "csv");
+    const csv = await exportBank();
     expect(csv.split("\n")[0]).toBe("type,question,options,answer,source");
     expect(csv).toContain("辩证法");
   });
 
   it("clearBank 清空题库与缓存", async () => {
-    await importBankText(JSON_SAMPLE, "json");
+    await importBankText(CSV_SAMPLE, "csv");
     await clearBank();
     const stats = await getBankStats();
     expect(stats.total).toBe(0);
@@ -293,7 +231,7 @@ describe("题库导入与统计", () => {
 
 describe("searchBank", () => {
   it("精确命中返回 0.99 / exact", async () => {
-    await importBankText(JSON_SAMPLE, "json");
+    await importBankText(CSV_SAMPLE, "csv");
     const question = makeChoiceQuestion("q1", "以下哪个选项是马克思主义哲学的核心？", [
       "辩证法",
       "形而上学",
@@ -307,38 +245,49 @@ describe("searchBank", () => {
     expect(match?.entry.answer).toMatchObject({ kind: "choice", keys: ["A"] });
   });
 
-  it("相似题干命中模糊结果并带选项加权", async () => {
+  it("相似题干按内容相似度命中模糊结果", async () => {
     await importBankText(
-      JSON.stringify([
-        {
-          type: "single",
-          question: "在哲学基本问题中，思维和存在的关系问题是最根本的问题。",
-          options: ["A. 甲选项", "B. 乙选项", "C. 丙选项", "D. 丁选项"],
-          answer: "A",
-        },
-      ]),
-      "json",
+      [
+        "type,question,options,answer",
+        'single,"在哲学基本问题中，思维和存在的关系问题是最根本的问题。","A. 甲选项||B. 乙选项||C. 丙选项||D. 丁选项",A',
+      ].join("\n"),
+      "csv",
     );
+    // 选项完全不同也应命中：匹配只看题干内容
     const question = makeChoiceQuestion(
       "q2",
       "在哲学基本问题中，思维和存在的关系问题是最基础的问题。",
-      ["甲选项", "乙选项", "丙选项", "丁选项"],
+      ["无关选项一", "无关选项二"],
     );
     const match = await searchBank(question);
     expect(match).not.toBeNull();
     expect(match?.mode).toBe("fuzzy");
-    expect(match?.score).toBeGreaterThan(0.86);
+    expect(match?.score).toBeGreaterThan(0.78);
+  });
+
+  it("选项乱序/改写时仍按题干内容精确命中", async () => {
+    await importBankText(CSV_SAMPLE, "csv");
+    const question = makeChoiceQuestion("q-shuffle", "以下哪个选项是马克思主义哲学的核心？", [
+      "宿命论",
+      "不可知论",
+      "形而上学",
+      "辩证法",
+      "新增干扰项",
+    ]);
+    const match = await searchBank(question);
+    expect(match?.mode).toBe("exact");
+    expect(match?.entry.answer).toMatchObject({ kind: "choice", keys: ["A"] });
   });
 
   it("低于阈值返回 null", async () => {
-    await importBankText(JSON_SAMPLE, "json");
+    await importBankText(CSV_SAMPLE, "csv");
     replaceSettings(makeSettings((settings) => (settings.bank.fuzzyThreshold = 0.999)));
     const question = makeChoiceQuestion("q3", "完全无关的另一道题", ["甲", "乙"]);
     expect(await searchBank(question)).toBeNull();
   });
 
   it("题型不兼容时不匹配", async () => {
-    await importBankText(JSON_SAMPLE, "json");
+    await importBankText(CSV_SAMPLE, "csv");
     const question = makeChoiceQuestion("q4", "实践是检验真理的唯一标准。", ["正确", "错误"], "judge");
     const match = await searchBank(question);
     // judge 题与题库中的判断题题干高度相似，允许模糊命中；但不允许匹配到选择题答案
@@ -346,7 +295,7 @@ describe("searchBank", () => {
   });
 
   it("searchBankByText 按得分排序并限制数量", async () => {
-    await importBankText(JSON_SAMPLE, "json");
+    await importBankText(CSV_SAMPLE, "csv");
     const hits = await searchBankByText("马克思主义哲学的核心", 2);
     expect(hits.length).toBeGreaterThan(0);
     expect(hits.length).toBeLessThanOrEqual(2);
