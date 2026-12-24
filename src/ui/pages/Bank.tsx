@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import {
   Badge,
   Button,
@@ -28,6 +28,11 @@ export function BankPage({ controller, state }: PageProps) {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [found, setFound] = useState<BankEntry[]>([]);
+  const [searched, setSearched] = useState(false);
+  const searchSeq = useRef(0);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 已发起检索的关键词：避免 Enter/按钮立即搜索后，防抖计时器再重复查一次 */
+  const queriedKeyword = useRef<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -51,19 +56,56 @@ export function BankPage({ controller, state }: PageProps) {
     }
   };
 
-  const doSearch = async () => {
-    const text = query.trim();
-    if (!text) {
+  const doSearch = async (text: string) => {
+    if (searchTimer.current) {
+      clearTimeout(searchTimer.current);
+      searchTimer.current = null;
+    }
+    const keyword = text.trim();
+    const seq = ++searchSeq.current;
+    if (!keyword) {
+      queriedKeyword.current = null;
       setFound([]);
+      setSearched(false);
+      setSearching(false);
       return;
     }
+    queriedKeyword.current = keyword;
     setSearching(true);
     try {
-      setFound(await controller.searchBank(text));
+      const hits = await controller.searchBank(keyword);
+      if (seq !== searchSeq.current) return;
+      setFound(hits);
+      setSearched(true);
     } finally {
-      setSearching(false);
+      if (seq === searchSeq.current) setSearching(false);
     }
   };
+
+  // 输入即搜：停顿 220ms 自动查询，避免每次按键都扫题库
+  useEffect(() => {
+    const keyword = query.trim();
+    if (!keyword) {
+      searchSeq.current += 1;
+      queriedKeyword.current = null;
+      setFound([]);
+      setSearched(false);
+      setSearching(false);
+      return;
+    }
+    // Enter/按钮已经立即检索过同一关键词，不再重复触发
+    if (queriedKeyword.current === keyword) return;
+    searchTimer.current = setTimeout(() => {
+      searchTimer.current = null;
+      void doSearch(keyword);
+    }, 220);
+    return () => {
+      if (searchTimer.current) {
+        clearTimeout(searchTimer.current);
+        searchTimer.current = null;
+      }
+    };
+  }, [query]);
 
   const doExport = async () => {
     setExporting(true);
@@ -110,6 +152,56 @@ export function BankPage({ controller, state }: PageProps) {
           </div>
         </Card>
       </div>
+
+      <Card title={t("bank.searchTitle")} hint={t("bank.searchHint")}>
+        <div class="sh-searchbar">
+          <TextInput
+            placeholder={t("bank.searchPlaceholder")}
+            value={query}
+            onInput={(event) => setQuery(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void doSearch(query);
+            }}
+          />
+          <Button size="sm" icon="search" disabled={searching} onClick={() => void doSearch(query)}>
+            {t("bank.searchButton")}
+          </Button>
+        </div>
+        {found.length > 0 ? (
+          <>
+            <div class="sh-hint" style="margin-top:8px">
+              {t("bank.searchCount", { count: found.length })}
+            </div>
+            <div class="sh-stack" style="margin-top:6px">
+              {found.map((entry) => (
+                <div class="sh-bank-row" key={entry.id}>
+                  <div class="sh-grow">
+                    <div class="sh-qitem__stem" style="margin-bottom:3px">
+                      {entry.stem}
+                    </div>
+                    <div class="sh-row" style="gap:5px;flex-wrap:wrap">
+                      <Badge tone="muted">{questionTypeLabel(entry.type)}</Badge>
+                      <span class="sh-small" style="color:var(--sh-accent-2)">
+                        {formatAnswer(entry.answer)}
+                      </span>
+                    </div>
+                    <div class="sh-hint" style="margin-top:3px">
+                      {t("bank.source", {
+                        source: entry.source || t("bank.unknownSource"),
+                        time: formatDateTime(entry.updatedAt),
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : searched && !searching ? (
+          <div class="sh-hint" style="margin-top:8px">
+            {t("bank.searchEmpty")}
+          </div>
+        ) : null}
+      </Card>
 
       <Card
         title={t("bank.importTitle")}
@@ -178,50 +270,6 @@ export function BankPage({ controller, state }: PageProps) {
         </div>
       </Card>
 
-      <Card title={t("bank.searchTitle")} hint={t("bank.searchHint")}>
-        <div class="sh-searchbar">
-          <TextInput
-            placeholder={t("bank.searchPlaceholder")}
-            value={query}
-            onInput={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void doSearch();
-            }}
-          />
-          <Button size="sm" icon="search" disabled={searching} onClick={() => void doSearch()}>
-            {t("bank.searchButton")}
-          </Button>
-        </div>
-        {found.length > 0 ? (
-          <div class="sh-stack" style="margin-top:9px">
-            {found.map((entry) => (
-              <div class="sh-bank-row" key={entry.id}>
-                <div class="sh-grow">
-                  <div class="sh-qitem__stem" style="margin-bottom:3px">
-                    {entry.stem}
-                  </div>
-                  <div class="sh-row" style="gap:5px;flex-wrap:wrap">
-                    <Badge tone="muted">{questionTypeLabel(entry.type)}</Badge>
-                    <span class="sh-small" style="color:var(--sh-accent-2)">
-                      {formatAnswer(entry.answer)}
-                    </span>
-                  </div>
-                  <div class="sh-hint" style="margin-top:3px">
-                    {t("bank.source", {
-                      source: entry.source || t("bank.unknownSource"),
-                      time: formatDateTime(entry.updatedAt),
-                    })}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : query && !searching ? (
-          <div class="sh-hint" style="margin-top:8px">
-            {t("bank.searchEmpty")}
-          </div>
-        ) : null}
-      </Card>
 
       <CollapsibleCard
         id={SECTION_KEYS.bankSettings}

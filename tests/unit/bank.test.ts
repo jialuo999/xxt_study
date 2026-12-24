@@ -302,6 +302,22 @@ describe("searchBank", () => {
     expect(hits[0].entry.stem).toContain("马克思主义哲学");
     expect(hits[0].score).toBeGreaterThan(0);
   });
+
+  it("searchBankByText 关键词包含优先命中（短关键词不被长度惩罚漏掉）", async () => {
+    await importBankText(CSV_SAMPLE, "csv");
+    const hits = await searchBankByText("核心", 5);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].score).toBe(0.95);
+    expect(hits[0].entry.answer).toMatchObject({ kind: "choice", keys: ["A"] });
+  });
+
+  it("searchBankByText 关键词与题干完全一致时得分为 1", async () => {
+    await importBankText(CSV_SAMPLE, "csv");
+    const hits = await searchBankByText("实践是检验真理的唯一标准", 5);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].score).toBe(1);
+    expect(hits[0].entry.type).toBe("judge");
+  });
 });
 
 describe("解题缓存", () => {

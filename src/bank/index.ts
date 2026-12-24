@@ -531,7 +531,11 @@ export async function searchBank(
   return { entry: bestItem.entry, score: Math.min(1, bestScore), mode: "fuzzy" };
 }
 
-/** 按题干文本模糊检索（UI 搜索框用），按得分降序 */
+/**
+ * 按题干文本检索（UI 搜索框用），按得分降序。
+ * 关键词包含优先命中（0.95，完全相等 1），避免短关键词被长度惩罚漏掉；
+ * 其余再用题干相似度兜底。
+ */
 export async function searchBankByText(
   text: string,
   limit = 10,
@@ -544,6 +548,13 @@ export async function searchBankByText(
   const queryGrams3 = ngrams(queryNorm, 3);
   const hits: BankSearchHit[] = [];
   for (const item of index.items) {
+    if (item.normStem.includes(queryNorm)) {
+      hits.push({
+        entry: item.entry,
+        score: item.normStem === queryNorm ? 1 : 0.95,
+      });
+      continue;
+    }
     const score = preparedTextSimilarity(
       queryNorm,
       queryGrams2,

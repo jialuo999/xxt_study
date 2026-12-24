@@ -255,6 +255,67 @@ describe("主页紧凑布局与提示清洗", () => {
   });
 });
 
+describe("题库搜索", () => {
+  const HIT = {
+    id: "b1",
+    hash: "h1",
+    type: "single" as const,
+    stem: "中国的首都是哪里？",
+    options: ["A、北京", "B、上海"],
+    answer: { kind: "choice" as const, keys: ["A"] },
+    source: "自建题库",
+    updatedAt: 1,
+  };
+
+  function searchController(state: UiState) {
+    const searchBank = vi.fn(async () => [HIT]);
+    const { controller } = makeController(state);
+    (controller as unknown as { searchBank: typeof searchBank }).searchBank = searchBank;
+    return { controller, searchBank };
+  }
+
+  it("搜索框在题库板块，输入后自动检索并显示命中", async () => {
+    const state = makeState({ bank: { total: 1, lastUpdated: 1, storage: "indexeddb", indexedDbAvailable: true } });
+    const { controller, searchBank } = searchController(state);
+    const container = mount(h(BankPage, { controller, state, onNavigate: () => undefined }));
+
+    const card = Array.from(container.querySelectorAll<HTMLElement>(".sh-card")).find((node) =>
+      node.textContent?.includes("检索"),
+    );
+    expect(card?.querySelector(".sh-searchbar input")).not.toBeNull();
+
+    const input = container.querySelector<HTMLInputElement>(".sh-searchbar input")!;
+    input.value = "首都";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 260));
+
+    expect(searchBank).toHaveBeenCalledWith("首都");
+    expect(container.textContent).toContain("中国的首都是哪里？");
+    expect(container.textContent).toContain("命中 1 条");
+  });
+
+  it("按 Enter 立即检索，不等待防抖", async () => {
+    const state = makeState();
+    const { controller, searchBank } = searchController(state);
+    const container = mount(h(BankPage, { controller, state, onNavigate: () => undefined }));
+
+    const input = container.querySelector<HTMLInputElement>(".sh-searchbar input")!;
+    input.value = "首都";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(searchBank).toHaveBeenCalledWith("首都");
+    expect(searchBank).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("中国的首都是哪里？");
+
+    // 防抖计时器已被清除，不会再多查一次
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    expect(searchBank).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("答题页就近设置", () => {
   it("答题设置与 AI 接口在答案输出下方", () => {
     const settings = makeSettings();
