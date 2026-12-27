@@ -78,7 +78,7 @@ export function AiPanel({ controller, state }: Pick<PageProps, "controller" | "s
         <Field label={t("aiPanel.baseUrl")} hint={t("aiPanel.baseUrlHint")}>
           <TextInput
             value={draft.baseUrl}
-            placeholder="https://api.deepseek.com/v1"
+            placeholder="https://api.deepseek.com"
             onInput={(event) =>
               setDraft((current) => ({ ...current, baseUrl: event.currentTarget.value }))
             }
@@ -109,7 +109,7 @@ export function AiPanel({ controller, state }: Pick<PageProps, "controller" | "s
         <Field label={t("aiPanel.model")}>
           <TextInput
             value={draft.model}
-            placeholder="deepseek-chat"
+            placeholder="deepseek-flash"
             onInput={(event) =>
               setDraft((current) => ({ ...current, model: event.currentTarget.value }))
             }

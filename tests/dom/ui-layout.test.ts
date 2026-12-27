@@ -626,7 +626,7 @@ describe("感叹号提示收敛", () => {
     expect(tips.some((text) => text.includes("视觉"))).toBe(true);
   });
 
-  it("AI 面板可开启图片识别", () => {
+  it("AI 面板默认开启图片识别且可关闭", () => {
     const state = makeState();
     const { controller, saveSettings } = makeController(state);
     const container = mount(h(AiPanel, { controller, state }));
@@ -634,8 +634,9 @@ describe("感叹号提示收敛", () => {
       (button) => button.getAttribute("aria-label") === "图片识别",
     );
     expect(toggle).toBeTruthy();
+    expect(toggle?.getAttribute("aria-checked")).toBe("true");
     toggle?.click();
-    expect(saveSettings).toHaveBeenCalledWith({ ai: { vision: true } });
+    expect(saveSettings).toHaveBeenCalledWith({ ai: { vision: false } });
   });
 });
 

@@ -154,11 +154,17 @@ interface SendOptions {
   messages: ChatMessage[];
   endpoint: string;
   useJsonMode: boolean;
+  useNoThinking: boolean;
   request: typeof gmRequest;
 }
 
+/** 仅对 DeepSeek 官方地址附加非思考模式参数，避免影响其他 OpenAI 兼容服务 */
+function isDeepSeekOfficial(baseUrl: string): boolean {
+  return /^https?:\/\/api\.deepseek\.com(?:\/|$)/i.test(normalizeBaseUrl(baseUrl));
+}
+
 async function sendOnce(options: SendOptions): Promise<ChatCompletionResult> {
-  const { settings, messages, endpoint, useJsonMode, request } = options;
+  const { settings, messages, endpoint, useJsonMode, useNoThinking, request } = options;
   const apiKey = settings.apiKey.trim();
   const body: Record<string, unknown> = {
     model: settings.model,
@@ -167,6 +173,8 @@ async function sendOnce(options: SendOptions): Promise<ChatCompletionResult> {
     stream: false,
   };
   if (useJsonMode) body.response_format = { type: "json_object" };
+  // deepseek-flash 默认开启思考模式，答题 JSON 输出关闭思考更快更稳定
+  if (useNoThinking) body.reasoning_effort = "none";
 
   const startedAt = Date.now();
   const response = await request({
@@ -226,12 +234,21 @@ export async function chatCompletion(
   const maxRetries = resolveMaxRetries(settings);
   const jsonMode = settings.jsonMode ?? "auto";
   let useJsonMode = jsonMode === "on" || jsonMode === "auto";
+  let useNoThinking = isDeepSeekOfficial(settings.baseUrl);
   let retriesLeft = maxRetries;
   let fallbackUsed = false;
+  let thinkingFallbackUsed = false;
 
   for (;;) {
     try {
-      const result = await sendOnce({ settings, messages, endpoint, useJsonMode, request });
+      const result = await sendOnce({
+        settings,
+        messages,
+        endpoint,
+        useJsonMode,
+        useNoThinking,
+        request,
+      });
       logger.debug("ai", `AI 请求成功（${result.latencyMs}ms）`, {
         model: result.model,
         tokens: result.usage?.totalTokens,
@@ -240,17 +257,19 @@ export async function chatCompletion(
     } catch (error) {
       const message = sanitizeAiError(error, apiKey);
       const status = error instanceof AiRequestError ? error.status : undefined;
+      const unsupported = status != null && [400, 404, 422].includes(status);
 
-      if (
-        useJsonMode &&
-        jsonMode === "auto" &&
-        !fallbackUsed &&
-        status != null &&
-        [400, 404, 422].includes(status)
-      ) {
+      if (useJsonMode && jsonMode === "auto" && !fallbackUsed && unsupported) {
         fallbackUsed = true;
         useJsonMode = false;
         logger.debug("ai", "服务端不支持 JSON 模式，降级重试");
+        continue;
+      }
+
+      if (useNoThinking && !thinkingFallbackUsed && unsupported) {
+        thinkingFallbackUsed = true;
+        useNoThinking = false;
+        logger.debug("ai", "服务端不支持 reasoning_effort，降级重试");
         continue;
       }
 

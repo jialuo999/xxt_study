@@ -138,7 +138,7 @@ describe("solveQuestions 流水线", () => {
     const deps = buildDeps();
     const progress: Array<{ done: number; total: number; id: string }> = [];
     const results = await solveQuestions(questions, {
-      settings: baseSettings(),
+      settings: { ...baseSettings(), ai: { ...baseSettings().ai, vision: false } },
       deps,
       onProgress: (done, total, result) => {
         progress.push({ done, total, id: result.questionId });
@@ -224,6 +224,20 @@ describe("solveQuestions 流水线", () => {
       (call) => (call[0] as Question).id,
     );
     expect(cachedIds.sort()).toEqual(["q1", "q4", "q5"]);
+  });
+
+  it("默认开启图片识别时含图题跳过题库与远程，直接交给 AI", async () => {
+    const questions = [makeQuestion({ id: "img1", stem: "看图作答", hasImage: true, options: [] })];
+    const deps = buildDeps();
+    const results = await solveQuestions(questions, { settings: baseSettings(), deps });
+
+    expect(results[0].status).toBe("pending");
+    expect(deps.searchBank).not.toHaveBeenCalled();
+    expect(deps.queryRemote).not.toHaveBeenCalled();
+    const aiIds = (deps.solveWithAi as ReturnType<typeof vi.fn>).mock.calls.flatMap((call) =>
+      (call[0] as Question[]).map((question) => question.id),
+    );
+    expect(aiIds).toEqual(["img1"]);
   });
 
   it("模糊命中多选条目但当前题为单选时收敛为单键", async () => {

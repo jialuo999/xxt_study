@@ -25,6 +25,26 @@ function merge<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
+const LEGACY_DEEPSEEK_BASES = new Set([
+  "https://api.deepseek.com/v1",
+  "https://api.deepseek.com/v1/",
+]);
+
+const LEGACY_DEEPSEEK_MODELS = new Set([
+  "deepseek-chat",
+  "deepseek-reasoner",
+  "deepseek-v4-flash",
+  "deepseek-v4-flash-vision-exp",
+]);
+
+/** 旧 DeepSeek 模型名与 /v1 地址已停用，升级时自动迁移到当前官方配置 */
+function migrateLegacyAi(ai: Record<string, unknown>): void {
+  const base = String(ai.baseUrl ?? "").trim();
+  if (LEGACY_DEEPSEEK_BASES.has(base)) ai.baseUrl = "https://api.deepseek.com";
+  const model = String(ai.model ?? "").trim();
+  if (LEGACY_DEEPSEEK_MODELS.has(model)) ai.model = "deepseek-flash";
+}
+
 function normalize(raw: unknown): Settings {
   const merged = merge(structuredClone(DEFAULT_SETTINGS), raw);
   merged.version = 1;
@@ -34,6 +54,7 @@ function normalize(raw: unknown): Settings {
   if (!merged.bank.remote.headers) {
     merged.bank.remote.headers = { ...DEFAULT_SETTINGS.bank.remote.headers };
   }
+  migrateLegacyAi(merged.ai as unknown as Record<string, unknown>);
   return merged;
 }
 

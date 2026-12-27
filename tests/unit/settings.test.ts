@@ -17,10 +17,39 @@ describe("settings-store", () => {
     expect(settings.ui.collapsed).toBe(true);
     expect(settings.solving.mode).toBe("review");
     expect(settings.solving.allowExam).toBe(false);
-    expect(settings.ai.baseUrl).toContain("deepseek");
+    expect(settings.ai.baseUrl).toBe("https://api.deepseek.com");
+    expect(settings.ai.model).toBe("deepseek-flash");
+    expect(settings.ai.vision).toBe(true);
     expect(getSettings().bank.fuzzyThreshold).toBe(0.78);
     expect(settings.video.defaultMuted).toBe(true);
     expect(settings.video.playbackRate).toBe(1);
+  });
+
+  it("旧版 DeepSeek 接口配置自动迁移到当前模型与地址", () => {
+    localStorage.clear();
+    const legacy = structuredClone(DEFAULT_SETTINGS);
+    legacy.ai.baseUrl = "https://api.deepseek.com/v1";
+    legacy.ai.model = "deepseek-chat";
+    legacy.ai.vision = false;
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(legacy));
+
+    const settings = replaceSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as typeof DEFAULT_SETTINGS);
+    expect(settings.ai.baseUrl).toBe("https://api.deepseek.com");
+    expect(settings.ai.model).toBe("deepseek-flash");
+    // 用户显式关闭的图片识别不被迁移覆盖
+    expect(settings.ai.vision).toBe(false);
+  });
+
+  it("自定义模型与地址不被迁移逻辑改写", () => {
+    localStorage.clear();
+    const custom = structuredClone(DEFAULT_SETTINGS);
+    custom.ai.baseUrl = "https://api.example.com/v1";
+    custom.ai.model = "my-model";
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(custom));
+
+    const settings = replaceSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY)!) as typeof DEFAULT_SETTINGS);
+    expect(settings.ai.baseUrl).toBe("https://api.example.com/v1");
+    expect(settings.ai.model).toBe("my-model");
   });
 
   it("部分更新深度合并，不影响其他设置", () => {

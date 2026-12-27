@@ -112,6 +112,51 @@ describe("chatCompletion", () => {
     expect(secondBody.response_format).toBeUndefined();
   });
 
+  it("DeepSeek 官方地址默认关闭思考模式以加速 JSON 输出", async () => {
+    const calls = installGmHttp(() => ({
+      status: 200,
+      responseText: successBody('{"ok":true}'),
+    }));
+    await chatCompletion(
+      aiSettings({
+        baseUrl: "https://api.deepseek.com",
+        model: "deepseek-flash",
+        jsonMode: "auto",
+      }),
+      [{ role: "user", content: "hi" }],
+    );
+    expect(calls[0].url).toBe("https://api.deepseek.com/chat/completions");
+    const body = JSON.parse(String(calls[0].data)) as Record<string, unknown>;
+    expect(body.reasoning_effort).toBe("none");
+    expect(body.response_format).toEqual({ type: "json_object" });
+  });
+
+  it("非 DeepSeek 地址不附加 reasoning_effort", async () => {
+    const calls = installGmHttp(() => ({
+      status: 200,
+      responseText: successBody('{"ok":true}'),
+    }));
+    await chatCompletion(aiSettings(), [{ role: "user", content: "hi" }]);
+    const body = JSON.parse(String(calls[0].data)) as Record<string, unknown>;
+    expect(body.reasoning_effort).toBeUndefined();
+  });
+
+  it("服务端拒绝 reasoning_effort 时去掉该字段重试", async () => {
+    const calls = installGmHttp((_details, index) =>
+      index === 0
+        ? { status: 400, responseText: '{"error":"unknown reasoning_effort"}' }
+        : { status: 200, responseText: successBody('{"ok":true}') },
+    );
+    const result = await chatCompletion(
+      aiSettings({ baseUrl: "https://api.deepseek.com", model: "deepseek-flash", jsonMode: "off" }),
+      [{ role: "user", content: "hi" }],
+    );
+    expect(result.text).toBe('{"ok":true}');
+    expect(calls).toHaveLength(2);
+    expect((JSON.parse(String(calls[0].data)) as Record<string, unknown>).reasoning_effort).toBe("none");
+    expect((JSON.parse(String(calls[1].data)) as Record<string, unknown>).reasoning_effort).toBeUndefined();
+  });
+
   it("429 后自动重试并成功", async () => {
     const calls = installGmHttp((_details, index) =>
       index === 0

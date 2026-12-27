@@ -174,15 +174,15 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   ai: {
     enabled: false,
-    baseUrl: "https://api.deepseek.com/v1",
+    baseUrl: "https://api.deepseek.com",
     apiKey: "",
-    model: "deepseek-chat",
+    model: "deepseek-flash",
     temperature: 0,
     timeoutMs: 60000,
     maxRetries: 2,
     jsonMode: "auto",
     maxBatch: 6,
-    vision: false,
+    vision: true,
   },
   bank: {
     // 纯题干内容相似度（不再有选项加权），阈值相应下调
@@ -229,7 +229,7 @@ export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
 export type AiPresetId = "deepseek" | "openai" | "siliconflow" | "custom";
 
 export const AI_PRESETS: Array<{ id: AiPresetId; baseUrl: string; model: string }> = [
-  { id: "deepseek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+  { id: "deepseek", baseUrl: "https://api.deepseek.com", model: "deepseek-flash" },
   { id: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
   { id: "siliconflow", baseUrl: "https://api.siliconflow.cn/v1", model: "deepseek-ai/DeepSeek-V3" },
   { id: "custom", baseUrl: "", model: "" },
