@@ -12,7 +12,6 @@ export function BankPanel({ controller, state }: Pick<PageProps, "controller" | 
     <>
       <Field
         label={t("bankPanel.fuzzy", { value: bank.fuzzyThreshold.toFixed(2) })}
-        hint={t("bankPanel.fuzzyHint")}
       >
         <input
           class="sh-range"
@@ -24,7 +23,7 @@ export function BankPanel({ controller, state }: Pick<PageProps, "controller" | 
           onInput={(event) => save({ bank: { fuzzyThreshold: Number(event.currentTarget.value) } })}
         />
       </Field>
-      <Field label={t("bankPanel.cacheDays")} hint={t("bankPanel.cacheHint")}>
+      <Field label={t("bankPanel.cacheDays")}>
         <TextInput
           type="number"
           min="0"
@@ -41,7 +40,6 @@ export function BankPanel({ controller, state }: Pick<PageProps, "controller" | 
         checked={bank.remote.enabled}
         onChange={(enabled) => save({ bank: { remote: { enabled } } })}
         label={t("bankPanel.remoteEnable")}
-        description={t("bankPanel.remoteEnableHint")}
       />
       {bank.remote.enabled ? (
         <div class="sh-stack" style="margin-top:6px">
@@ -52,7 +50,7 @@ export function BankPanel({ controller, state }: Pick<PageProps, "controller" | 
               onBlur={(event) => save({ bank: { remote: { url: event.currentTarget.value.trim() } } })}
             />
           </Field>
-          <Field label={t("bankPanel.answerPath")} hint={t("bankPanel.answerPathHint")}>
+          <Field label={t("bankPanel.answerPath")}>
             <TextInput
               value={bank.remote.answerPath}
               placeholder="answer"
@@ -70,7 +68,7 @@ export function BankPanel({ controller, state }: Pick<PageProps, "controller" | 
               }
             />
           </Field>
-          <Field label={t("bankPanel.bodyTemplate")} hint={t("bankPanel.bodyTemplateHint")}>
+          <Field label={t("bankPanel.bodyTemplate")}>
             <textarea
               class="sh-textarea"
               rows={4}

@@ -223,10 +223,6 @@ export async function solveQuestions(
     const question = questions[index];
     if (!question) continue;
 
-    if (question.hasImage) {
-      emit(index, pendingResult(question, "题干或选项含图片，需人工查看"));
-      continue;
-    }
     if (!isTypeIncluded(settings, question.type)) {
       emit(
         index,
@@ -235,6 +231,15 @@ export async function solveQuestions(
           `已在设置中关闭「${QUESTION_TYPE_LABEL[question.type] ?? question.type}」自动作答`,
         ),
       );
+      continue;
+    }
+    if (question.hasImage) {
+      if (aiEnabled && settings.ai.vision) {
+        // 图片题跳过缓存/题库/远程，直接交给支持视觉的 AI
+        remaining.push(index);
+      } else {
+        emit(index, pendingResult(question, "题干或选项含图片，需开启 AI 图片识别"));
+      }
       continue;
     }
 
@@ -293,6 +298,10 @@ export async function solveQuestions(
   if (remoteEnabled && remoteConfig) {
     for (const index of remaining) {
       const question = questions[index];
+      if (question.hasImage) {
+        afterRemote.push(index);
+        continue;
+      }
       const startedAt = Date.now();
       try {
         const remote = await deps.queryRemote(question, remoteConfig);

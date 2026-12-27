@@ -7,7 +7,7 @@ import {
   Select,
   Stat,
 } from "@/ui/components";
-import { modeLabel, pageKindLabel } from "@/ui/labels";
+import { pageKindLabel } from "@/ui/labels";
 import { VIDEO_RATES } from "@/core/settings";
 import { applyLanguage, t } from "@/core/i18n";
 import { AutoTurnPanel } from "@/ui/panels/AutoTurnPanel";
@@ -27,13 +27,7 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
   const pending = questions.filter((question) => results[question.id]?.status === "pending").length;
   const busy = ["scanning", "solving", "filling", "submitting"].includes(state.status);
   const examBlocked = page.kind === "exam" && !settings.solving.allowExam;
-  const filledCount = state.filledQuestionIds.length;
   const hintMode = settings.solving.mode === "hint";
-  const turnStatus = autoTurn.running
-    ? autoTurn.message || t("home.autoTurnWaiting")
-    : settings.autoTurn.enabled
-      ? t("home.autoTurnEnabled")
-      : t("home.autoTurnDisabled");
   const sectionStates = settings.ui.sectionStates ?? {};
   const openSolveSection = (key: SectionKey) => {
     openSection(controller, key);
@@ -98,9 +92,6 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
 
       <Card
         title={t("home.autoTurn")}
-        hint={`${turnStatus} · ${
-          settings.autoTurn.waitVideoEnd ? t("home.waitMedia") : t("home.noWaitMedia")
-        }`}
         accent
         action={
           <Badge tone={autoTurn.running ? "success" : "muted"}>
@@ -161,7 +152,6 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
       <CollapsibleCard
         id={SECTION_KEYS.homeAutoTurn}
         title={t("home.autoTurnSettings")}
-        hint={t("home.autoTurnSettingsHint")}
         summary={`${settings.autoTurn.enabled ? t("home.turnEnabled") : t("home.turnDisabled")} · ${
           settings.video.defaultMuted ? t("home.mutedOn") : t("home.mutedOff")
         }`}
@@ -173,10 +163,6 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
 
       <Card
         title={t("home.quickActions")}
-        hint={`${t("home.currentMode", { mode: modeLabel(settings.solving.mode) })} · ${t(
-          "home.filledHint",
-          { filled: filledCount, total: questions.length },
-        )}`}
         action={
           <Button size="sm" variant="ghost" onClick={() => onNavigate("solve")}>
             {t("home.viewQuestions")}

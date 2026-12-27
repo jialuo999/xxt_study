@@ -12,9 +12,13 @@ import { logger, redact } from "../core/logger";
 import type { AiSettings } from "../core/settings";
 import { jitter, sleep } from "../utils/async";
 
+export type ChatContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
-  content: string;
+  content: string | ChatContentPart[];
 }
 
 export interface ChatUsage {

@@ -17,6 +17,7 @@ export function makeQuestion(partial: Partial<Question> & { id: string }): Quest
     options: partial.options ?? [],
     blankCount: partial.blankCount,
     hasImage: partial.hasImage ?? false,
+    images: partial.images,
     frameId: partial.frameId ?? "frame-1",
     index: partial.index ?? 0,
   };

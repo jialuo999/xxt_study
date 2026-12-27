@@ -46,7 +46,12 @@ export function AiPanel({ controller, state }: Pick<PageProps, "controller" | "s
         checked={ai.enabled}
         onChange={(enabled) => save({ ai: { enabled } })}
         label={t("aiPanel.enable")}
-        description={t("aiPanel.enableHint")}
+      />
+      <Toggle
+        checked={ai.vision}
+        onChange={(vision) => save({ ai: { vision } })}
+        label={t("aiPanel.vision")}
+        description={t("aiPanel.visionHint")}
       />
       <div class="sh-stack" style="margin-top:8px">
         <Field label={t("aiPanel.preset")}>

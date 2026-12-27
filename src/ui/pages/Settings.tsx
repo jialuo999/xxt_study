@@ -94,7 +94,6 @@ export function SettingsPage({ controller, state }: PageProps) {
       <CollapsibleCard
         id={SECTION_KEYS.settingsAppearance}
         title={t("settings.appearanceTitle")}
-        hint={t("settings.appearanceHint")}
         summary={t("settings.appearanceSummary", {
           theme: themeLabel(settings.ui.theme),
           language: languageLabel(settings.ui.language),
@@ -114,7 +113,7 @@ export function SettingsPage({ controller, state }: PageProps) {
             ]}
           />
         </Field>
-        <Field label={t("settings.language")} hint={t("settings.languageHint")}>
+        <Field label={t("settings.language")}>
           <Segmented<Language>
             value={settings.ui.language}
             onChange={(language) => save({ ui: { language } })}
@@ -125,7 +124,7 @@ export function SettingsPage({ controller, state }: PageProps) {
             ]}
           />
         </Field>
-        <Field label={t("settings.hotkey")} hint={t("settings.hotkeyHint")}>
+        <Field label={t("settings.hotkey")}>
           <TextInput
             value={settings.ui.hotkey}
             onBlur={(event) =>
@@ -138,7 +137,6 @@ export function SettingsPage({ controller, state }: PageProps) {
       <CollapsibleCard
         id={SECTION_KEYS.settingsAdvanced}
         title={t("settings.advancedTitle")}
-        hint={t("settings.advancedHint")}
         summary={t("settings.advancedSummary", {
           debug: settings.advanced.debug ? t("settings.debugOn") : t("settings.debugOff"),
           configured: settings.advanced.genericConfig
@@ -152,7 +150,6 @@ export function SettingsPage({ controller, state }: PageProps) {
           checked={settings.advanced.debug}
           onChange={(debug) => save({ advanced: { debug } })}
           label={t("settings.debug")}
-          description={t("settings.debugHint")}
         />
         <Field label={t("settings.genericConfig")} hint={t("settings.genericConfigHint")}>
           <textarea
@@ -189,7 +186,6 @@ export function SettingsPage({ controller, state }: PageProps) {
       <CollapsibleCard
         id={SECTION_KEYS.settingsData}
         title={t("settings.dataTitle")}
-        hint={t("settings.dataHint")}
         summary={t("settings.dataSummary", {
           keyState: settings.ai.apiKey ? t("settings.keySet") : t("settings.keyUnset"),
           count: state.bank.total,
@@ -207,7 +203,6 @@ export function SettingsPage({ controller, state }: PageProps) {
       <CollapsibleCard
         id={SECTION_KEYS.settingsLogs}
         title={t("settings.logsTitle")}
-        hint={t("settings.logsHint")}
         summary={
           errorCount
             ? t("settings.logsSummaryErrors", { count: state.logs.length, errors: errorCount })
@@ -237,7 +232,6 @@ export function SettingsPage({ controller, state }: PageProps) {
       <CollapsibleCard
         id={SECTION_KEYS.settingsAbout}
         title={t("about.title")}
-        hint={t("about.hint")}
         summary={t("about.summary", { version })}
         open={isOpen(SECTION_KEYS.settingsAbout)}
         onToggle={() => toggleSection(controller, sectionStates, SECTION_KEYS.settingsAbout)}

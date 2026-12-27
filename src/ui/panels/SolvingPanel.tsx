@@ -27,7 +27,6 @@ export function SolvingPanel({ controller, state }: Pick<PageProps, "controller"
           checked={solving.autoSubmit}
           onChange={(autoSubmit) => save({ solving: { autoSubmit } })}
           label={t("solvingPanel.autoSubmit")}
-          description={t("solvingPanel.autoSubmitHint")}
         />
         <Toggle
           checked={solving.includeTypes.short}
@@ -35,7 +34,6 @@ export function SolvingPanel({ controller, state }: Pick<PageProps, "controller"
             save({ solving: { includeTypes: { ...solving.includeTypes, short: enabled } } })
           }
           label={t("solvingPanel.shortAnswer")}
-          description={t("solvingPanel.shortAnswerHint")}
         />
         <Toggle
           checked={solving.allowExam}
@@ -51,7 +49,6 @@ export function SolvingPanel({ controller, state }: Pick<PageProps, "controller"
         label={t("solvingPanel.minConfidence", {
           percent: Math.round(solving.minConfidence * 100),
         })}
-        hint={t("solvingPanel.minConfidenceHint")}
       >
         <input
           class="sh-range"

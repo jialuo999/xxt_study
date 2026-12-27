@@ -4,7 +4,7 @@
 
 import { QUESTION_TYPE_LABEL } from "../core/settings";
 import type { Question } from "../core/types";
-import type { ChatMessage } from "./provider";
+import type { ChatContentPart, ChatMessage } from "./provider";
 
 /** 严格的 JSON 输出约束（中文） */
 export const AI_SYSTEM_PROMPT = [
@@ -20,6 +20,7 @@ export const AI_SYSTEM_PROMPT = [
   "confidence 为 0 到 1 之间的小数，表示你对答案的把握；不确定时必须给低置信度（如 0.3）。",
   "禁止编造：无法确定时给出你最有把握的答案并降低 confidence，不要虚构选项字母或知识点。",
   "不得遗漏任何题目的 id，也不得输出输入中不存在的 id。",
+  "如果输入附带图片，请结合图片内容作答；每张图片前会标注所属题目 id 与「题干」或「选项 X」。",
 ].join("\n");
 
 export interface SerializedQuestion {
@@ -48,6 +49,18 @@ export function serializeQuestion(question: Question): SerializedQuestion {
   return item;
 }
 
+/** 题目带图时，在文本后追加带标签的图片内容块 */
+function withQuestionImages(text: string, questions: Question[]): string | ChatContentPart[] {
+  const parts: ChatContentPart[] = [];
+  for (const question of questions) {
+    for (const image of question.images ?? []) {
+      parts.push({ type: "text", text: `题目 ${question.id} · ${image.label}：` });
+      parts.push({ type: "image_url", image_url: { url: image.url } });
+    }
+  }
+  return parts.length ? [{ type: "text", text }, ...parts] : text;
+}
+
 /** 构造解题消息 */
 export function buildSolveMessages(questions: Question[]): ChatMessage[] {
   const serialized = questions.map(serializeQuestion);
@@ -59,7 +72,7 @@ export function buildSolveMessages(questions: Question[]): ChatMessage[] {
   ].join("\n");
   return [
     { role: "system", content: AI_SYSTEM_PROMPT },
-    { role: "user", content: user },
+    { role: "user", content: withQuestionImages(user, questions) },
   ];
 }
 
@@ -77,6 +90,6 @@ export function buildRepairMessages(questions: Question[], rawResponse: string):
   ].join("\n");
   return [
     { role: "system", content: AI_SYSTEM_PROMPT },
-    { role: "user", content: user },
+    { role: "user", content: withQuestionImages(user, questions) },
   ];
 }

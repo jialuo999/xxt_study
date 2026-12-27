@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { collectFrom } from "./helpers";
+import { collectQuestionEntries } from "../../src/platform/chaoxing/question";
+import { collectFrom, makeContext } from "./helpers";
 import dedupeHtml from "../fixtures/chaoxing/dedupe.html?raw";
 import judgeHtml from "../fixtures/chaoxing/judge.html?raw";
 import mixedHtml from "../fixtures/chaoxing/mixed.html?raw";
@@ -101,5 +102,33 @@ describe("chaoxingAdapter.collectQuestions", () => {
     const first = collectFrom(mixedHtml);
     const second = collectFrom(mixedHtml);
     expect(second.map((question) => question.id)).toEqual(first.map((question) => question.id));
+  });
+
+  it("采集题干图片并带标签", () => {
+    const questions = collectFrom(mixedHtml);
+    expect(questions[5].hasImage).toBe(true);
+    expect(questions[5].images).toEqual([
+      { label: "题干", url: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" },
+    ]);
+    expect(questions[0].images).toBeUndefined();
+  });
+
+  it("纯图片题干与选项图片都能采集，URL 绝对化", () => {
+    const html =
+      '<base href="https://mooc1.chaoxing.com/">' +
+      '<div class="TiMu"><div class="Zy_TItle clearfix"><div class="clearfix">' +
+      '<img src="/img/stem.png" width="300"></div></div>' +
+      '<ul><li><label><input type="radio" name="q" value="A"><img src="https://cdn.example.com/a.png" width="120"></label></li>' +
+      '<li><label><input type="radio" name="q" value="B"><img src="https://cdn.example.com/b.png" width="120"></label></li></ul></div>';
+    const ctx = makeContext(html);
+    const entries = collectQuestionEntries(ctx.doc, ctx.frameId);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].question.stem).toBe("");
+    expect(entries[0].question.hasImage).toBe(true);
+    expect(entries[0].question.images).toEqual([
+      { label: "题干", url: "https://mooc1.chaoxing.com/img/stem.png" },
+      { label: "选项 A", url: "https://cdn.example.com/a.png" },
+      { label: "选项 B", url: "https://cdn.example.com/b.png" },
+    ]);
   });
 });

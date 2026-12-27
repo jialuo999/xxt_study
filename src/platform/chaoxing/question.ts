@@ -9,9 +9,9 @@
  * - 选择器全部使用候选数组，单个选择器失效不影响其他候选；
  * - 返回的题目顺序即页面顺序，index 从 0 开始。
  */
-import type { Option, Question, QuestionType } from "../../core/types";
+import type { Option, Question, QuestionImage, QuestionType } from "../../core/types";
 import { hashString, normalizeOption, normalizeText, parseJudge, textSimilarity } from "../../utils/text";
-import { queryAll, queryFirst, textOf } from "../../utils/dom";
+import { collectElementImages, queryAll, queryFirst, textOf } from "../../utils/dom";
 import { decodeObfuscatedText } from "./font/decoder";
 import {
   BLANK_SELECTORS,
@@ -335,15 +335,34 @@ export function classifyType(
   return "unknown";
 }
 
+/** 采集题干与各选项中的图片，按出现顺序带标签返回 */
+function collectQuestionImages(container: HTMLElement, options: DomOption[]): QuestionImage[] {
+  let stemHolder: HTMLElement | null = null;
+  for (const selector of STEM_SELECTORS) {
+    stemHolder = queryFirst<HTMLElement>(container, [selector]);
+    if (stemHolder) break;
+  }
+  if (!stemHolder) {
+    stemHolder = queryFirst<HTMLElement>(container, [":scope > .clearfix", "h1", "h2", "h3"]);
+  }
+  const seen = new Set<string>();
+  const images = collectElementImages(stemHolder ?? container, "题干", seen);
+  for (const option of options) {
+    images.push(...collectElementImages(option.element, `选项 ${option.key}`, seen));
+  }
+  return images;
+}
+
 function buildEntry(
   container: HTMLElement,
   frameId: string,
   index: number,
 ): QuestionEntry | null {
   const stem = extractStem(container);
-  if (!stem) return null;
-
   const options = extractOptions(container);
+  const images = collectQuestionImages(container, options);
+  if (!stem && images.length === 0) return null;
+
   const inputs = queryAll<HTMLInputElement>(container, [...OPTION_INPUT_SELECTORS]);
   const type = classifyType(container, options, inputs);
   const questionOptions: Option[] = options.map((option) => ({ key: option.key, text: option.text }));
@@ -354,7 +373,8 @@ function buildEntry(
     stem,
     options: questionOptions,
     blankCount: blankCount > 0 ? blankCount : undefined,
-    hasImage: Boolean(queryFirst(container, ["img"])),
+    hasImage: images.length > 0,
+    images: images.length ? images : undefined,
     frameId,
     index,
   };

@@ -23,6 +23,7 @@ import type { FillOptions, PageContext, PlatformAdapter, SubmitOptions } from ".
 import { logger } from "../../core/logger";
 import { jitter, sleep } from "../../utils/async";
 import {
+  collectElementImages,
   clickElement,
   clickInputLabel,
   queryAll,
@@ -182,12 +183,18 @@ function collectEntries(doc: Document, frameId: string, config: GenericAdapterCo
               ? "fill"
               : "unknown");
 
+      const seen = new Set<string>();
+      const images = collectElementImages(stemElement ?? container, "题干", seen);
+      for (const option of options) {
+        images.push(...collectElementImages(option.element, `选项 ${option.key}`, seen));
+      }
       const question: Question = {
         id: `${frameId}-${index}-${hashString(stem).slice(0, 8)}`,
         type,
         stem,
         options: options.map((option) => ({ key: option.key, text: option.text })),
-        hasImage: Boolean(queryFirst(container, ["img"])),
+        hasImage: images.length > 0,
+        images: images.length ? images : undefined,
         frameId,
         index,
       };

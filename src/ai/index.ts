@@ -10,6 +10,7 @@ import type { AiSettings } from "../core/settings";
 import type { Question, SolveResult } from "../core/types";
 import { parseAiResponse } from "./parse";
 import { buildRepairMessages, buildSolveMessages } from "./prompt";
+import { resolveQuestionImages } from "./vision";
 import {
   chatCompletion,
   sanitizeAiError,
@@ -92,8 +93,16 @@ export async function solveWithAi(
     let parsed = new Map<string, SolveResult>();
     let tokens: number | undefined;
 
+    const withImages = await Promise.all(
+      batch.map(async (question) =>
+        question.images?.length
+          ? { ...question, images: await resolveQuestionImages(question) }
+          : question,
+      ),
+    );
+
     try {
-      response = await call(settings, buildSolveMessages(batch));
+      response = await call(settings, buildSolveMessages(withImages));
       parsed = parseAiResponse(response.text, batch);
       tokens = totalTokensOf(response);
     } catch (error) {
@@ -106,7 +115,7 @@ export async function solveWithAi(
     // 首次解析失败：做一次修复重试（要求模型重新输出合法 JSON）
     if (parsed.size === 0 && response) {
       try {
-        const repaired = await call(settings, buildRepairMessages(batch, response.text));
+        const repaired = await call(settings, buildRepairMessages(withImages, response.text));
         const repairedParsed = parseAiResponse(repaired.text, batch);
         if (repairedParsed.size > 0) {
           parsed = repairedParsed;

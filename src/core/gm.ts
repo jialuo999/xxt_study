@@ -82,16 +82,19 @@ export interface GmRequestOptions {
   headers?: Record<string, string>;
   data?: string;
   timeoutMs?: number;
+  responseType?: "text" | "arraybuffer";
 }
 
 export interface GmResponse {
   status: number;
   responseText: string;
+  response?: ArrayBuffer;
+  contentType?: string;
   finalUrl: string;
 }
 
 export function gmRequest(options: GmRequestOptions): Promise<GmResponse> {
-  const { method = "GET", url, headers, data, timeoutMs = 60000 } = options;
+  const { method = "GET", url, headers, data, timeoutMs = 60000, responseType = "text" } = options;
   const fn = g.GM_xmlhttpRequest as
     | ((details: AnyRecord) => { abort?: () => void })
     | undefined;
@@ -99,7 +102,9 @@ export function gmRequest(options: GmRequestOptions): Promise<GmResponse> {
   if (typeof fn !== "function") {
     return fetch(url, { method, headers, body: data }).then(async (res) => ({
       status: res.status,
-      responseText: await res.text(),
+      responseText: responseType === "arraybuffer" ? "" : await res.text(),
+      response: responseType === "arraybuffer" ? await res.arrayBuffer() : undefined,
+      contentType: res.headers.get("content-type") ?? undefined,
       finalUrl: res.url || url,
     }));
   }
@@ -126,12 +131,21 @@ export function gmRequest(options: GmRequestOptions): Promise<GmResponse> {
       headers,
       data,
       timeout: timeoutMs,
-      onload: (res: { status: number; responseText: string; finalUrl?: string }) => {
+      responseType,
+      onload: (res: {
+        status: number;
+        responseText?: string;
+        response?: ArrayBuffer;
+        responseHeaders?: string;
+        finalUrl?: string;
+      }) => {
         clearTimeout(timer);
         finish(() =>
           resolve({
             status: res.status,
             responseText: res.responseText ?? "",
+            response: res.response,
+            contentType: /content-type:\s*([^\r\n;]+)/i.exec(res.responseHeaders ?? "")?.[1],
             finalUrl: res.finalUrl ?? url,
           }),
         );

@@ -1,4 +1,36 @@
+import type { QuestionImage } from "../core/types";
 import { sleep } from "./async";
+
+/** 采集元素内的题目图片（跳过装饰性小图标，URL 绝对化） */
+export function collectElementImages(
+  root: ParentNode | null,
+  label: string,
+  seen: Set<string> = new Set(),
+): QuestionImage[] {
+  if (!root) return [];
+  const doc = "ownerDocument" in root ? (root as Node).ownerDocument : null;
+  const base = doc?.baseURI || doc?.URL || "";
+  const images: QuestionImage[] = [];
+  for (const img of queryAll<HTMLImageElement>(root, ["img"])) {
+    const raw = (img.getAttribute("src") || img.getAttribute("data-src") || "").trim();
+    if (!raw) continue;
+    const width = Number(img.getAttribute("width") || 0);
+    const height = Number(img.getAttribute("height") || 0);
+    if ((width > 0 && width < 20) || (height > 0 && height < 20)) continue;
+    let url = raw;
+    if (!url.startsWith("data:") && base) {
+      try {
+        url = new URL(url, base).href;
+      } catch {
+        /* keep raw */
+      }
+    }
+    if (seen.has(url)) continue;
+    seen.add(url);
+    images.push({ label, url });
+  }
+  return images;
+}
 
 export function queryFirst<T extends Element = HTMLElement>(
   root: ParentNode,

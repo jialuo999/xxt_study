@@ -18,6 +18,12 @@ export interface Option {
   text: string;
 }
 
+/** 题干或选项中的图片（url 为绝对地址或 data URL） */
+export interface QuestionImage {
+  label: string;
+  url: string;
+}
+
 /** 从页面采集到的题目 */
 export interface Question {
   id: string;
@@ -26,8 +32,10 @@ export interface Question {
   options: Option[];
   /** 填空题的空数 */
   blankCount?: number;
-  /** 题干或选项含图片，纯文本 AI 无法可靠作答 */
+  /** 题干或选项含图片，普通纯文本模型无法作答 */
   hasImage: boolean;
+  /** 题干与选项中的图片，供支持视觉的 AI 读取 */
+  images?: QuestionImage[];
   /** 所在 frame 的标识 */
   frameId: string;
   /** 在当前 frame 内的顺序 */

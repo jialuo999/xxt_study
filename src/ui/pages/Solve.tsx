@@ -48,10 +48,7 @@ export function SolvePage({ controller, state }: PageProps) {
 
   return (
     <div class="sh-stack">
-      <Card
-        accent
-        hint={t("solve.cardHint", { mode: modeLabel(settings.solving.mode) })}
-      >
+      <Card accent>
         <div class="sh-row sh-row--between">
           <div class="sh-grow">
             <div class="sh-card__title">
@@ -157,7 +154,6 @@ export function SolvePage({ controller, state }: PageProps) {
       <CollapsibleCard
         id={SECTION_KEYS.solveSolving}
         title={t("solve.settingsTitle")}
-        hint={t("solve.settingsHint")}
         summary={t("solve.settingsSummary", {
           mode: modeLabel(settings.solving.mode),
           confidence,
@@ -171,7 +167,6 @@ export function SolvePage({ controller, state }: PageProps) {
       <CollapsibleCard
         id={SECTION_KEYS.solveAi}
         title={t("solve.aiTitle")}
-        hint={t("solve.aiHint")}
         summary={t("solve.aiSummary", {
           enabled: settings.ai.enabled ? t("common.enabled") : t("common.disabled"),
           keyState: settings.ai.apiKey

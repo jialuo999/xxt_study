@@ -153,7 +153,7 @@ export function BankPage({ controller, state }: PageProps) {
         </Card>
       </div>
 
-      <Card title={t("bank.searchTitle")} hint={t("bank.searchHint")}>
+      <Card title={t("bank.searchTitle")}>
         <div class="sh-searchbar">
           <TextInput
             placeholder={t("bank.searchPlaceholder")}
@@ -274,7 +274,6 @@ export function BankPage({ controller, state }: PageProps) {
       <CollapsibleCard
         id={SECTION_KEYS.bankSettings}
         title={t("bank.settingsTitle")}
-        hint={t("bank.settingsHint")}
         summary={t("bank.settingsSummary", {
           threshold: state.settings.bank.fuzzyThreshold.toFixed(2),
           days: state.settings.bank.cacheTtlDays,
@@ -320,7 +319,6 @@ export function BankPage({ controller, state }: PageProps) {
         <EmptyState
           icon="book"
           title={t("bank.emptyTitle")}
-          description={t("bank.emptyDesc")}
         />
       ) : null}
 

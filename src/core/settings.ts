@@ -14,6 +14,8 @@ export interface AiSettings {
   maxRetries: number;
   jsonMode: "auto" | "on" | "off";
   maxBatch: number;
+  /** 题干/选项含图片时，随 AI 请求发送图片（需模型支持视觉） */
+  vision: boolean;
 }
 
 export interface RemoteBankSettings {
@@ -180,6 +182,7 @@ export const DEFAULT_SETTINGS: Settings = {
     maxRetries: 2,
     jsonMode: "auto",
     maxBatch: 6,
+    vision: false,
   },
   bank: {
     // 纯题干内容相似度（不再有选项加权），阈值相应下调

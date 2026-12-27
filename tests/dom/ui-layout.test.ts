@@ -5,6 +5,8 @@ import { HomePage } from "../../src/ui/pages/Home";
 import { SolvePage } from "../../src/ui/pages/Solve";
 import { BankPage } from "../../src/ui/pages/Bank";
 import { SettingsPage } from "../../src/ui/pages/Settings";
+import { AiPanel } from "../../src/ui/panels/AiPanel";
+import { SECTION_KEYS } from "../../src/ui/sections";
 import { DEFAULT_SETTINGS, type Settings } from "../../src/core/settings";
 import { setLocale } from "../../src/core/i18n";
 import { persistTab, readInitialTab } from "../../src/ui/tabs";
@@ -243,12 +245,12 @@ describe("主页紧凑布局与提示清洗", () => {
     expect(grid?.querySelectorAll(".sh-stat").length).toBe(4);
   });
 
-  it("说明性小字改为悬浮提示，页脚注释移除", () => {
+  it("说明性小字与多余感叹号移除", () => {
     const state = makeState();
     const { controller } = makeController(state);
     const container = mount(h(HomePage, { controller, state, onNavigate: () => undefined }));
 
-    expect(container.querySelectorAll(".sh-tip").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".sh-tip").length).toBe(0);
     expect(container.textContent).not.toContain("默认人工复核");
     expect(container.textContent).not.toContain("最近一题");
   });
@@ -256,6 +258,7 @@ describe("主页紧凑布局与提示清洗", () => {
   it("悬浮提示挂在顶层浮层，不被面板裁剪", async () => {
     const state = makeState();
     state.settings.ui.collapsed = false;
+    state.page.kind = "exam";
     const { controller } = makeController(state);
     const container = mount(h(App, { controller }));
     const panel = container.querySelector(".sh-panel")!;
@@ -594,6 +597,45 @@ describe("语言选项与关于", () => {
     expect(link).not.toBeNull();
     expect(link?.getAttribute("href")).toBe("https://github.com/jialuo999/xxt_study");
     expect(link?.getAttribute("target")).toBe("_blank");
+  });
+});
+
+describe("感叹号提示收敛", () => {
+  it("全部页面与面板展开后仅保留必要提示", () => {
+    const state = makeState();
+    state.page.kind = "exam";
+    state.settings.ai.enabled = true;
+    state.settings.ai.apiKey = "";
+    for (const key of Object.values(SECTION_KEYS)) state.settings.ui.sectionStates[key] = true;
+    const { controller } = makeController(state);
+    const props = { controller, state, onNavigate: () => undefined };
+
+    const blocks = [
+      mount(h(HomePage, props)),
+      mount(h(SolvePage, props)),
+      mount(h(BankPage, props)),
+      mount(h(SettingsPage, props)),
+    ];
+    const tips = blocks.flatMap((block) =>
+      Array.from(block.querySelectorAll(".sh-tip")).map((tip) => tip.getAttribute("aria-label") ?? ""),
+    );
+
+    expect(tips.length).toBeLessThanOrEqual(7);
+    expect(tips.some((text) => text.includes("考试"))).toBe(true);
+    expect(tips.some((text) => text.includes("CSV"))).toBe(true);
+    expect(tips.some((text) => text.includes("视觉"))).toBe(true);
+  });
+
+  it("AI 面板可开启图片识别", () => {
+    const state = makeState();
+    const { controller, saveSettings } = makeController(state);
+    const container = mount(h(AiPanel, { controller, state }));
+    const toggle = Array.from(container.querySelectorAll<HTMLButtonElement>("[role='switch']")).find(
+      (button) => button.getAttribute("aria-label") === "图片识别",
+    );
+    expect(toggle).toBeTruthy();
+    toggle?.click();
+    expect(saveSettings).toHaveBeenCalledWith({ ai: { vision: true } });
   });
 });
 
