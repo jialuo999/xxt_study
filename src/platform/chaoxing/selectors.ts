@@ -108,6 +108,49 @@ export const SUBMIT_TEXT_KEYWORDS = [
 /** 提交后结果文本关键字 */
 export const RESULT_TEXT_KEYWORDS = ["提交成功", "交卷成功", "成绩", "已完成", "已提交"] as const;
 
+/** 提交后平台二次确认弹窗容器候选（学习通 xubox / layui / 通用弹窗） */
+export const SUBMIT_CONFIRM_DIALOG_SELECTORS = [
+  '[role="dialog"]',
+  ".xubox_layer",
+  ".xubox_main",
+  ".layui-layer",
+  '[class*="xubox"]',
+  ".modal",
+  ".dialog",
+  ".popup",
+  ".ant-modal",
+  ".el-dialog",
+  '[class*="confirm"]',
+] as const;
+
+/** 二次确认弹窗内的确定按钮候选 */
+export const SUBMIT_CONFIRM_BUTTON_SELECTORS = [
+  ".xubox_yes",
+  ".layui-layer-btn0",
+  "button",
+  "a",
+  '[role="button"]',
+  "input[type='button']",
+  "input[type='submit']",
+] as const;
+
+/** 二次确认弹窗的确定按钮文本（精确匹配，避免误点“提交作业”等主按钮） */
+export const SUBMIT_CONFIRM_TEXT_KEYWORDS = [
+  "确定",
+  "确认",
+  "是",
+  "确认提交",
+  "提交",
+  "交卷",
+] as const;
+
+/** 题目容器标记：弹窗命中这些时不视为确认弹窗 */
+export const SUBMIT_CONFIRM_EXCLUDE_SELECTOR = ".TiMu, [data-questionid], .question-item";
+
+/** 确认弹窗文本特征 */
+export const SUBMIT_CONFIRM_CONTEXT_PATTERN = /确认提交|是否提交|确认.*提交|提交.*确认/;
+export const SUBMIT_CONFIRM_CANCEL_PATTERN = /取消|关闭/;
+
 /** 下一节/下一章导航候选 */
 export const NEXT_SELECTORS = [
   "#prevNextFocusNext",

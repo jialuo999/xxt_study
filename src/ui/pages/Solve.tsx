@@ -35,6 +35,7 @@ export function SolvePage({ controller, state }: PageProps) {
   const busy = ["scanning", "solving", "filling", "submitting"].includes(state.status);
   const examBlocked = page.kind === "exam" && !settings.solving.allowExam;
   const solved = questions.filter((question) => results[question.id]?.status === "solved").length;
+  const fillable = questions.some((question) => Boolean(results[question.id]?.answer));
   const pending = questions.filter((question) => results[question.id]?.status === "pending").length;
   const failed = questions.filter((question) => results[question.id]?.status === "failed").length;
   const hintMode = settings.solving.mode === "hint";
@@ -92,7 +93,7 @@ export function SolvePage({ controller, state }: PageProps) {
           <Button
             size="sm"
             icon="check"
-            disabled={busy || solved === 0 || examBlocked || hintMode}
+            disabled={busy || !fillable || examBlocked || hintMode}
             onClick={() => void controller.fillAll()}
           >
             {t("solve.fillAll")}

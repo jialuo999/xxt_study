@@ -198,6 +198,35 @@ describe("HostController 集成", () => {
     controller.dispose();
   });
 
+  it("题目在子 iframe 时提交帧选子 frame，而不是顶层", async () => {
+    const { HostController } = await import("../../src/app/host");
+    const controller = new HostController();
+    await controller.init();
+    const internal = controller as unknown as {
+      localQuestions: Question[];
+      children: Map<string, unknown>;
+      state: { questions: Question[] };
+      pickSubmitFrame: () => string | null;
+    };
+
+    const childQuestion: Question = { ...fixture.question, id: "child-q1", frameId: "frame-1" };
+    internal.localQuestions = [];
+    internal.state.questions = [childQuestion];
+    internal.children.set("frame-1", {
+      frameId: "frame-1",
+      pageKind: "homework",
+      questions: [childQuestion],
+      token: "token-1",
+      source: window,
+    });
+    expect(internal.pickSubmitFrame()).toBe("frame-1");
+
+    internal.localQuestions = [fixture.question];
+    internal.state.questions = [fixture.question, childQuestion];
+    expect(internal.pickSubmitFrame()).toBe("top");
+    controller.dispose();
+  });
+
   it("扫描后清空已填入状态", async () => {
     const { HostController } = await import("../../src/app/host");
     const controller = new HostController();

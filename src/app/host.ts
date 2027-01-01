@@ -513,7 +513,7 @@ export class HostController implements UiController {
     let confirmed = false;
     if (filled < total) {
       const now = Date.now();
-      if (now - this.submitConfirmAt > 15000) {
+      if (now - this.submitConfirmAt > 60000) {
         this.submitConfirmAt = now;
         this.toast(
           "warn",
@@ -1147,16 +1147,20 @@ export class HostController implements UiController {
   }
 
   private pickSubmitFrame(): string | null {
-    if (this.state.page.kind === "homework" || this.state.page.kind === "exam" || this.state.page.kind === "quiz") {
-      if (this.localQuestions.length > 0 || this.adapter?.submit) return "top";
-    }
+    const submitKinds = new Set(["homework", "exam", "quiz"]);
+    const topCount = this.localQuestions.length;
+    let bestChild: ChildFrame | null = null;
     for (const child of this.children.values()) {
-      if (
-        (child.pageKind === "homework" || child.pageKind === "exam" || child.pageKind === "quiz") &&
-        child.questions.length > 0
-      ) {
-        return child.frameId;
-      }
+      if (!submitKinds.has(child.pageKind)) continue;
+      if (!bestChild || child.questions.length > bestChild.questions.length) bestChild = child;
+    }
+    // 题目所在的 frame 通常也承载提交按钮；按题目数量选主答题 frame，
+    // 不能仅因顶层 adapter.submit 恒存在就把iframe里的提交指令发给顶层。
+    if (bestChild && bestChild.questions.length > topCount) return bestChild.frameId;
+    if (topCount > 0 && submitKinds.has(this.state.page.kind)) return "top";
+    if (bestChild) return bestChild.frameId;
+    if (this.adapter?.submit && submitKinds.has(this.state.page.kind) && this.state.questions.length > 0) {
+      return "top";
     }
     if (this.adapter?.submit && this.state.questions.length > 0) return "top";
     return null;

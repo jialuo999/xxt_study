@@ -98,17 +98,21 @@ describe("fillAnswer 无原生 input 的文本型选项", () => {
 });
 
 describe("submit 超时路径", () => {
-  it("15 秒内没有结果时返回 ok:false 并提示人工确认", async () => {
+  it("25 秒内没有结果时返回 ok:false 并提示人工确认", async () => {
     vi.useFakeTimers();
-    const ctx = makeContext(submitHtml, HOMEWORK_URL);
-    const button = document.querySelector<HTMLElement>("#tempsave");
-    button?.addEventListener("click", (event) => event.preventDefault());
+    try {
+      const ctx = makeContext(submitHtml, HOMEWORK_URL);
+      const button = document.querySelector<HTMLElement>("#tempsave");
+      button?.addEventListener("click", (event) => event.preventDefault());
 
-    const promise = chaoxingAdapter.submit!(ctx, {});
-    await vi.advanceTimersByTimeAsync(15_500);
-    const result = await promise;
-    expect(result.ok).toBe(false);
-    expect(result.message).toContain("人工确认");
+      const promise = chaoxingAdapter.submit!(ctx, {});
+      await vi.advanceTimersByTimeAsync(25_500);
+      const result = await promise;
+      expect(result.ok).toBe(false);
+      expect(result.message).toContain("人工确认");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

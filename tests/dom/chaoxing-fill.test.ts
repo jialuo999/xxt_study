@@ -264,6 +264,59 @@ describe("fillAnswer 页面安全守卫", () => {
     expect(window.location.href).toBe(before);
   });
 
+  it("考试实际答题页（/exam/preview）文本型选项可填入", async () => {
+    const html = `
+<div class="TiMu">
+  <div class="mark_name">【单选题】</div>
+  <div class="Zy_TItle clearfix"><div class="clearfix">1、实际答题题？</div></div>
+  <div class="Zy_ulTk"><ul>
+    <li class="clearfix">A、甲</li>
+    <li class="clearfix">B、乙</li>
+  </ul></div>
+</div>`;
+    // 学习通考试实际答题页 URL 与标题都可能带「预览」字样
+    const ctx = makeContext(html, PREVIEW_URL, "试卷预览");
+    const questions = chaoxingAdapter.collectQuestions(ctx);
+    let clicked = "";
+    document.querySelectorAll<HTMLElement>(".Zy_ulTk li").forEach((li) => {
+      li.addEventListener("click", () => {
+        clicked = li.textContent ?? "";
+      });
+    });
+    const result = await chaoxingAdapter.fillAnswer(ctx, questions[0], {
+      kind: "choice",
+      keys: ["B"],
+    }, { delayMs: FAST });
+    expect(result.ok).toBe(true);
+    expect(clicked).toContain("B、乙");
+  });
+
+  it("选项内含 # 锚点链接时仍可点击填入", async () => {
+    const html = `
+<div class="TiMu">
+  <div class="mark_name">【单选题】</div>
+  <div class="Zy_TItle clearfix"><div class="clearfix">1、带锚点选项？</div></div>
+  <div class="Zy_ulTk"><ul>
+    <li class="clearfix"><a href="#optA">A、甲</a></li>
+    <li class="clearfix"><a href="#optB">B、乙</a></li>
+  </ul></div>
+</div>`;
+    const ctx = makeContext(html);
+    const questions = chaoxingAdapter.collectQuestions(ctx);
+    let clicked = "";
+    document.querySelectorAll<HTMLElement>(".Zy_ulTk li").forEach((li) => {
+      li.addEventListener("click", () => {
+        clicked = li.textContent ?? "";
+      });
+    });
+    const result = await chaoxingAdapter.fillAnswer(ctx, questions[0], {
+      kind: "choice",
+      keys: ["B"],
+    }, { delayMs: FAST });
+    expect(result.ok).toBe(true);
+    expect(clicked).toContain("B、乙");
+  });
+
   it("填答过程中页面发生跳转时立即停止", async () => {
     const navHtml = PREVIEW_HTML.replace(/<a href="[^"]*">/g, "<span>").replace(/<\/a>/g, "</span>");
     const { ctx, questions } = setup(navHtml);

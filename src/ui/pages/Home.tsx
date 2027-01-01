@@ -24,6 +24,7 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
   applyLanguage(state.settings.ui.language);
   const { page, questions, results, autoTurn, frames, settings } = state;
   const solved = questions.filter((question) => results[question.id]?.status === "solved").length;
+  const fillable = questions.some((question) => Boolean(results[question.id]?.answer));
   const pending = questions.filter((question) => results[question.id]?.status === "pending").length;
   const busy = ["scanning", "solving", "filling", "submitting"].includes(state.status);
   const examBlocked = page.kind === "exam" && !settings.solving.allowExam;
@@ -181,7 +182,7 @@ export function HomePage({ controller, state, onNavigate }: PageProps) {
           <Button
             size="sm"
             icon="check"
-            disabled={busy || solved === 0 || examBlocked || hintMode}
+            disabled={busy || !fillable || examBlocked || hintMode}
             onClick={() => void controller.fillAll()}
           >
             {t("home.fillAll")}

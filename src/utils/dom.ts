@@ -129,7 +129,9 @@ export function clickElement(element: Element | null | undefined): boolean {
 
 export function clickInputLabel(input: HTMLInputElement, container?: Element | null): boolean {
   if (input.checked) return true;
-  const label = input.closest("label") ?? container?.querySelector("label") ?? null;
+  // 只点与该 input 实际关联的 label；直接取 container 内第一个 label 会误点其他选项
+  const label =
+    Array.from(input.labels ?? []).find((item) => !container || container.contains(item)) ?? null;
   if (label) {
     clickElement(label);
     if (input.checked) return true;

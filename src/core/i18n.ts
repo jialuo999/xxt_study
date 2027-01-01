@@ -498,7 +498,7 @@ const ZH = {
   "submit.resultPage": "提交后页面已跳转至结果页",
   "submit.detected": "检测到提交结果：{keyword}",
   "submit.redirectNoResult": "页面已跳转但未检测到提交结果，提交状态未知，请人工确认",
-  "submit.timeout": "15 秒内未检测到提交结果，提交状态未知，请人工确认",
+  "submit.timeout": "25 秒内未检测到提交结果，提交状态未知，请人工确认",
   "submit.duplicate": "本次页面已提交过，跳过重复提交",
   "submit.noButton": "未找到提交按钮，请手动提交",
   "submit.clickFailed": "点击提交按钮失败，请手动提交",
@@ -1018,7 +1018,7 @@ const EN: Record<MessageKey, string> = {
   "submit.redirectNoResult":
     "The page redirected but no submit result was detected; status unknown, please check manually",
   "submit.timeout":
-    "No submit result within 15 seconds; status unknown, please check manually",
+    "No submit result within 25 seconds; status unknown, please check manually",
   "submit.duplicate": "This page was already submitted; duplicate submit skipped",
   "submit.noButton": "No submit button found; please submit manually",
   "submit.clickFailed": "Failed to click the submit button; please submit manually",

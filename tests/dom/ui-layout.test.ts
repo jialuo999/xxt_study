@@ -640,6 +640,42 @@ describe("感叹号提示收敛", () => {
   });
 });
 
+describe("填入按钮与可填答案一致", () => {
+  it("低置信度建议答案（pending 但有 answer）时填入按钮可用", () => {
+    const state = makeState();
+    state.questions = [
+      {
+        id: "top-0-abc",
+        type: "single",
+        stem: "测试题？",
+        options: [{ key: "A", text: "甲" }, { key: "B", text: "乙" }],
+        index: 0,
+        frameId: "top",
+        hasImage: false,
+      },
+    ];
+    state.results["top-0-abc"] = {
+      questionId: "top-0-abc",
+      answer: { kind: "choice", keys: ["B"] },
+      confidence: 0.5,
+      source: "ai",
+      status: "pending",
+      explanation: "置信度低，建议人工确认",
+      latencyMs: 10,
+    };
+    const { controller } = makeController(state);
+    const props = { controller, state, onNavigate: () => undefined };
+
+    for (const page of [mount(h(HomePage, props)), mount(h(SolvePage, props))]) {
+      const buttons = Array.from(page.querySelectorAll<HTMLButtonElement>("button")).filter(
+        (button) => button.textContent?.includes("填入"),
+      );
+      expect(buttons.length).toBeGreaterThan(0);
+      expect(buttons.some((button) => !button.disabled)).toBe(true);
+    }
+  });
+});
+
 describe("标签位置恢复", () => {
   it("刷新后回到上次所在标签，而不是主页", () => {
     localStorage.clear();

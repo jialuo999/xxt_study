@@ -93,7 +93,7 @@ describe("submitAnswers", () => {
       });
 
       const pending = chaoxingAdapter.submit!(ctx, {});
-      await vi.advanceTimersByTimeAsync(16_000);
+      await vi.advanceTimersByTimeAsync(26_000);
       const result = await pending;
       expect(result.ok).toBe(false);
       expect(result.message).toContain("页面已跳转");
@@ -103,17 +103,17 @@ describe("submitAnswers", () => {
     }
   });
 
-  it("15 秒内无任何变化时保持原有超时语义", async () => {
+  it("25 秒内无任何变化时保持原有超时语义", async () => {
     vi.useFakeTimers();
     try {
       const ctx = makeContext(submitHtml, HOMEWORK_URL);
       listenClick((event) => event.preventDefault());
 
       const pending = chaoxingAdapter.submit!(ctx, {});
-      await vi.advanceTimersByTimeAsync(16_000);
+      await vi.advanceTimersByTimeAsync(26_000);
       const result = await pending;
       expect(result.ok).toBe(false);
-      expect(result.message).toContain("15 秒");
+      expect(result.message).toContain("25 秒");
       expect(result.message).toContain("请人工确认");
     } finally {
       vi.useRealTimers();
@@ -149,6 +149,29 @@ describe("submitAnswers", () => {
     expect(result.message).toContain("提交按钮");
   });
 
+  it("提交超时后允许手动再次点击重试", async () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = makeContext(submitHtml, HOMEWORK_URL);
+      let clicks = 0;
+      listenClick((event) => {
+        event.preventDefault();
+        clicks += 1;
+      });
+
+      const first = chaoxingAdapter.submit!(ctx, {});
+      await vi.advanceTimersByTimeAsync(26_000);
+      expect((await first).ok).toBe(false);
+
+      const second = chaoxingAdapter.submit!(ctx, {});
+      await vi.advanceTimersByTimeAsync(26_000);
+      expect((await second).ok).toBe(false);
+      expect(clicks).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("同一页面不会重复提交", async () => {
     const ctx = makeContext(submitHtml, HOMEWORK_URL);
     let clicks = 0;
@@ -164,6 +187,93 @@ describe("submitAnswers", () => {
     expect(second.ok).toBe(false);
     expect(second.message).toContain("重复提交");
     expect(clicks).toBe(1);
+  });
+
+  it("延迟出现的 xubox 确认弹窗会被自动点确定并完成提交", async () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = makeContext(submitHtml, HOMEWORK_URL);
+      let confirmClicks = 0;
+      listenClick((event) => {
+        event.preventDefault();
+        window.setTimeout(() => {
+          const layer = document.createElement("div");
+          layer.className = "xubox_layer";
+          layer.innerHTML =
+            '<div class="xubox_main"><div class="xubox_title">提示</div><div class="xubox_content">确认提交？</div>' +
+            '<button class="xubox_cancel">取消</button><button class="xubox_yes">确定</button></div>';
+          layer.querySelector(".xubox_yes")?.addEventListener("click", () => {
+            confirmClicks += 1;
+            layer.remove();
+            document.body.insertAdjacentHTML("beforeend", '<div class="result">提交成功</div>');
+          });
+          document.body.appendChild(layer);
+        }, 3_000);
+      });
+
+      const pending = chaoxingAdapter.submit!(ctx, {});
+      await vi.advanceTimersByTimeAsync(6_000);
+      const result = await pending;
+      expect(result.ok).toBe(true);
+      expect(result.message).toContain("提交成功");
+      expect(confirmClicks).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("类名变化时按“确定按钮 + 确认提交与取消”兜底识别确认弹窗", async () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = makeContext(submitHtml, HOMEWORK_URL);
+      let confirmClicks = 0;
+      listenClick((event) => {
+        event.preventDefault();
+        window.setTimeout(() => {
+          const box = document.createElement("div");
+          box.className = "custom-dialog-wrapper";
+          box.innerHTML =
+            "<p>确认提交？提交后不可修改</p><button class='cancel-btn'>取消</button><button class='ok-btn'>确定</button>";
+          box.querySelector(".ok-btn")?.addEventListener("click", () => {
+            confirmClicks += 1;
+            box.remove();
+            document.body.insertAdjacentHTML("beforeend", '<div class="result">交卷成功</div>');
+          });
+          document.body.appendChild(box);
+        }, 1_000);
+      });
+
+      const pending = chaoxingAdapter.submit!(ctx, {});
+      await vi.advanceTimersByTimeAsync(4_000);
+      const result = await pending;
+      expect(result.ok).toBe(true);
+      expect(result.message).toContain("交卷成功");
+      expect(confirmClicks).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("复核模式不自动确认原生 confirm", async () => {
+    const ctx = makeContext(submitHtml, HOMEWORK_URL);
+    const originalConfirm = window.confirm;
+    const spy = vi.fn(() => false);
+    window.confirm = spy;
+    let confirmed: boolean | null = null;
+    listenClick((event) => {
+      event.preventDefault();
+      confirmed = window.confirm("确定提交作业吗？");
+      document.body.insertAdjacentHTML("beforeend", '<div class="result">提交成功</div>');
+    });
+
+    try {
+      const result = await chaoxingAdapter.submit!(ctx, { autoConfirm: false });
+      expect(result.ok).toBe(true);
+      expect(confirmed).toBe(false);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.confirm = originalConfirm;
+    }
   });
 });
 

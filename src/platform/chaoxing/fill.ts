@@ -18,19 +18,23 @@ import { jitter, sleep } from "../../utils/async";
 import { clickElement, clickInputLabel, setNativeValue, textOf } from "../../utils/dom";
 import { formatAnswer, splitFillValues, textSimilarity } from "../../utils/text";
 import {
-  collectQuestionEntries,
   findBlankInputs,
   findQuestionEntry,
   findTextTarget,
   type DomOption,
   type QuestionEntry,
 } from "./question";
-import { EXAM_FACE_MONITOR_PATTERN, EXAM_PREVIEW_PATTERN } from "./selectors";
+import { EXAM_FACE_MONITOR_PATTERN } from "./selectors";
 
 const DEFAULT_DELAY: [number, number] = [120, 320];
 const MAX_RETRIES = 2;
 /** 文本兜底匹配阈值：低于该值视为没有命中 */
 const TEXT_MATCH_THRESHOLD = 0.72;
+/** 只读/预览页标题特征 */
+const READ_ONLY_TITLE_PATTERN = /预览|查看试卷|答卷|答案查看/;
+/** 目标题目容器内的可交互控件 */
+const INTERACTIVE_SELECTOR =
+  "input[type='radio'], input[type='checkbox'], input[type='text'], textarea, [contenteditable='true']";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -44,39 +48,60 @@ function currentUrl(ctx: PageContext): string {
   }
 }
 
+/** 链接是否会导致页面跳转（# 锚点与 javascript: 不会） */
+function isNavigatingHref(anchor: HTMLAnchorElement): boolean {
+  const href = (anchor.getAttribute("href") ?? "").trim();
+  return Boolean(href) && !href.startsWith("#") && !/^javascript:/i.test(href);
+}
+
+/** 选项行本身或其祖先/内部是否含会触发跳转的链接 */
+function hasNavigatingLink(element: HTMLElement): boolean {
+  const ancestor = element.closest<HTMLAnchorElement>("a[href]");
+  if (ancestor && isNavigatingHref(ancestor)) return true;
+  for (const link of element.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+    if (isNavigatingHref(link)) return true;
+  }
+  return false;
+}
+
 /**
  * 只读/预览类页面守卫。
  * 学习通考试存在「人脸监考容器页」和「整卷预览只读页」：这类页面没有可交互控件，
- * 点选项容器很容易触发「试卷预览」跳转。这里宁可不填，也不误点。
+ * 且选项渲染成会触发导航的 <a href>，点选项容器会跳进试卷预览。这里宁可不填，也不误点。
+ *
+ * /exam/preview 同时是考试的实际答题页（见 selectors.ts），标题也可能含「预览/答卷」，
+ * 因此必须同时满足「目标题无交互控件 + 标题标明预览 + 选项含跳转链接」才整页跳过；
+ * 仅有跳转链接时交给 clickOptionElement 逐项拒绝，避免误伤正常答题页。
  */
-function readOnlyReason(ctx: PageContext): string | null {
+function readOnlyReason(ctx: PageContext, question?: Question): string | null {
   try {
     const path = ctx.url?.pathname ?? ctx.win.location?.pathname ?? "";
     if (EXAM_FACE_MONITOR_PATTERN.test(path)) return t("fill.faceMonitorPage");
-    const entries = collectQuestionEntries(ctx.doc, ctx.frameId);
-    if (entries.length === 0) return null;
+    const entry = question ? findQuestionEntry(ctx.doc, ctx.frameId, question) : null;
+    const container = entry?.element;
+    if (!container) return null;
     const interactive = Array.from(
-      ctx.doc.querySelectorAll<HTMLElement>(
-        "input[type='radio'], input[type='checkbox'], input[type='text'], textarea, [contenteditable='true']",
-      ),
-    ).filter((element) => !(element as HTMLInputElement).disabled);
-    if (interactive.length > 0) return null;
-    const looksLikePreview =
-      EXAM_PREVIEW_PATTERN.test(path) || /预览|查看试卷|答卷|答案查看/.test(ctx.doc.title ?? "");
-    return looksLikePreview ? t("fill.readOnlyPage") : null;
+      container.querySelectorAll<HTMLElement>(INTERACTIVE_SELECTOR),
+    ).some((element) => !(element as HTMLInputElement).disabled);
+    if (interactive) return null;
+    const linkOptions = (entry?.options ?? []).some((option) => hasNavigatingLink(option.element));
+    if (linkOptions && READ_ONLY_TITLE_PATTERN.test(ctx.doc.title ?? "")) {
+      return t("fill.readOnlyPage");
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
 /**
- * 文本型选项的安全点击：带链接的选项行直接跳过。
+ * 文本型选项的安全点击：会触发跳转的链接选项行直接跳过。
  * 学习通整卷预览页会把选项渲染成 <a href>，点整行会触发导航跳到试卷预览；
- * 这里同时检查祖先与内部链接，宁可跳过也不误点。
+ * 锚点链接（href="#"）等非跳转链接不拦，避免正常答题页的选项被误跳过。
  */
 function clickOptionElement(element: HTMLElement): boolean {
   try {
-    if (element.closest("a[href]") || element.querySelector("a[href]")) return false;
+    if (hasNavigatingLink(element)) return false;
   } catch {
     return false;
   }
@@ -505,7 +530,7 @@ export async function fillAnswer(
 
   // 只读预览/人脸监考容器页不填答：这些页面的点击会触发整卷预览跳转
   if (!dryRun) {
-    const blocked = readOnlyReason(ctx);
+    const blocked = readOnlyReason(ctx, question);
     if (blocked) {
       return { questionId: question.id, ok: false, expected, message: blocked };
     }
